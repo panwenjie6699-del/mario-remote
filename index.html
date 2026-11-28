@@ -87,13 +87,13 @@
     .console {
       width: 100%;
       height: 100%;
-      max-width: 960px;
+      max-width: 980px;
       max-height: 460px;
       display: grid;
-      grid-template-columns: minmax(172px, 215px) minmax(280px, 1fr) minmax(172px, 215px);
-      gap: 10px;
-      padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
-               max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      grid-template-columns: minmax(194px, 236px) minmax(250px, 1fr) minmax(194px, 236px);
+      gap: 8px;
+      padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+               max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
       align-items: stretch;
     }
 
@@ -106,7 +106,7 @@
       align-items: center;
       justify-content: center;
       position: relative;
-      padding: 10px;
+      padding: 8px;
       box-shadow: inset 0 2px 10px rgba(255, 255, 255, 0.05), 0 12px 28px rgba(0, 0, 0, 0.5);
     }
 
@@ -120,33 +120,32 @@
       text-transform: uppercase;
     }
 
-    /* Left 4-Way Cross D-Pad */
+    /* Left 4-Way Cross D-Pad (Large, ergonomic thumb sizing) */
     .dpad-cross {
       display: grid;
-      grid-template-columns: 54px 54px 54px;
-      grid-template-rows: 54px 54px 54px;
+      grid-template-columns: 56px 56px 56px;
+      grid-template-rows: 56px 56px 56px;
       gap: 4px;
       align-items: center;
       justify-items: center;
-      margin-top: 8px;
     }
 
     .dpad-center {
-      width: 42px;
-      height: 42px;
+      width: 44px;
+      height: 44px;
       border-radius: 50%;
       background: radial-gradient(circle, #182136, #0e1423);
       border: 1px solid #2b3857;
     }
 
     .pad-key {
-      width: 54px;
-      height: 54px;
-      border-radius: 15px;
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
       border: 2px solid #3a4a72;
       background: linear-gradient(180deg, #2a3654, #1a2338);
       color: #e6eeff;
-      font-size: 20px;
+      font-size: 22px;
       font-weight: 900;
       display: flex;
       align-items: center;
@@ -163,45 +162,36 @@
       color: #fff;
     }
 
-    /* Right Angled GBA/NES A & B Buttons */
+    /* Right Angled GBA/NES A & B Buttons — centered ergonomically in grip */
     .ab-wrap {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 14px;
-      margin-top: 4px;
+      gap: 12px;
     }
-
-    /* Keep A/B buttons ergonomically clear of bottom-right viewport corner badges */
-    #stage.force-landscape-cw .grip.right-grip {
-      justify-content: flex-start;
-      padding-top: 24px;
-    }
-    #stage.force-landscape-cw .ab-col.a-col { transform: translateY(-28px); }
-    #stage.force-landscape-cw .ab-col.b-col { transform: translateY(8px); }
 
     .ab-col {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
     }
 
-    .ab-col.b-col { transform: translateY(18px); }
-    .ab-col.a-col { transform: translateY(-18px); }
+    .ab-col.b-col { transform: translateY(22px); }
+    .ab-col.a-col { transform: translateY(-22px); }
 
     .ab-btn {
-      width: 70px;
-      height: 70px;
+      width: 80px;
+      height: 80px;
       border-radius: 50%;
-      border: 3px solid rgba(255, 255, 255, 0.24);
+      border: 3px solid rgba(255, 255, 255, 0.28);
       color: #fff;
-      font-size: 24px;
+      font-size: 28px;
       font-weight: 900;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 7px 0 rgba(0, 0, 0, 0.58), 0 12px 20px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 7px 0 rgba(0, 0, 0, 0.58), 0 12px 22px rgba(0, 0, 0, 0.48);
       touch-action: none;
     }
 
@@ -215,9 +205,9 @@
     }
 
     .ab-label {
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 800;
-      color: var(--muted);
+      color: #b4c5e8;
       white-space: nowrap;
     }
 
@@ -435,14 +425,18 @@
       background: rgba(34, 211, 238, 0.14);
     }
 
-    /* Compact height tuning for shorter landscape phones */
-    @media (max-height: 360px), (max-width: 680px) {
-      .console { grid-template-columns: 162px 1fr 162px; gap: 7px; padding: 6px 8px; }
-      .dpad-cross { grid-template-columns: 46px 46px 46px; grid-template-rows: 46px 46px 46px; }
-      .pad-key { width: 46px; height: 46px; font-size: 17px; border-radius: 13px; }
-      .dpad-center { width: 34px; height: 34px; }
-      .ab-btn { width: 60px; height: 60px; font-size: 21px; }
+    /* Compact tuning ONLY for genuinely tiny screens (not portrait-rotated standard iPhones!) */
+    @media (max-height: 350px) and (orientation: landscape),
+           (max-width: 350px) and (orientation: portrait),
+           (max-height: 640px) and (orientation: portrait) {
+      .console { grid-template-columns: 170px 1fr 170px; gap: 6px; padding: 6px 8px; }
+      .dpad-cross { grid-template-columns: 48px 48px 48px; grid-template-rows: 48px 48px 48px; gap: 3px; }
+      .pad-key { width: 48px; height: 48px; font-size: 18px; border-radius: 13px; }
+      .dpad-center { width: 36px; height: 36px; }
+      .ab-btn { width: 68px; height: 68px; font-size: 24px; }
       .ab-wrap { gap: 10px; }
+      .ab-col.b-col { transform: translateY(16px); }
+      .ab-col.a-col { transform: translateY(-16px); }
       .grip-tag { display: none; }
     }
   </style>
@@ -521,9 +515,9 @@
         <div class="cartridge-grid">
           <button class="cart-btn active" type="button" data-mode="0"><span class="ico">🕒</span>表盘</button>
           <button class="cart-btn" type="button" data-mode="1"><span class="ico">🏃</span>马里奥</button>
-          <button class="cart-btn" type="button" data-mode="2"><span class="ico">🪖</span>坦克</button>
+          <button class="cart-btn" type="button" data-mode="2"><span class="ico">🐤</span>小鸟</button>
           <button class="cart-btn" type="button" data-mode="3"><span class="ico">🐍</span>贪吃蛇</button>
-          <button class="cart-btn" type="button" data-mode="4"><span class="ico">🧱</span>打砖块</button>
+          <button class="cart-btn" type="button" data-mode="4"><span class="ico">🟦</span>方块</button>
           <button class="cart-btn" type="button" data-mode="5"><span class="ico">👾</span>雷电</button>
         </div>
 
@@ -595,7 +589,7 @@
     let audioCtx = null;
     let sfxEnabled = true;
     let bgmEnabled = true;
-    let activeSlot = 0;       // 0=Clock, 1=Mario Adventure, 2=Tank, 3=Snake, 4=Breakout, 5=Space
+    let activeSlot = 0;       // 0=Clock, 1=Mario Adventure, 2=Flappy Bird, 3=Snake, 4=Tetris, 5=Space
     let activeBiome = 0;      // Mario World 0=1-1, 1=1-2, 2=1-3, 3=1-4
     let starPowerOn = false;
     let gameIsOver = false;
@@ -671,15 +665,15 @@
         lead: [72,72,72,0, 72,0,72,72, 74,74,74,0, 74,0,74,74, 76,76,76,0, 76,0,79,76, 74,72,74,76, 79,0,84,0],
         bass: [48,60,48,60, 48,60,48,60, 50,62,50,62, 50,62,50,62, 52,64,52,64, 52,64,55,64, 50,62,55,67, 48,60,55,67],
       },
-      // 2: Tank Battle — Heroic 8-bit armored march
-      tank: {
-        title: "坦克大战·钢铁进行曲",
-        bpm: 128,
-        leadWave: "square",
-        leadGain: 0.050,
-        bassGain: 0.065,
-        lead: [67,0,67,69, 71,0,74,0, 72,0,71,69, 67,0,0,0, 74,0,74,76, 79,0,76,0, 74,72,71,69, 71,0,67,0],
-        bass: [43,43,50,43, 47,47,50,47, 48,48,55,48, 43,43,50,43, 50,50,57,50, 48,48,55,48, 50,50,54,50, 43,0,43,0],
+      // 2: Flappy Bird — Breezy cheerful sky-glide chiptune
+      flappy: {
+        title: "像素鸟·晴空飞翔",
+        bpm: 138,
+        leadWave: "triangle",
+        leadGain: 0.062,
+        bassGain: 0.056,
+        lead: [72,0,76,79, 84,0,79,76, 74,0,77,81, 79,0,0,0, 76,0,79,84, 86,0,84,79, 77,76,74,72, 74,0,72,0],
+        bass: [48,0,55,0,  48,0,55,0,  50,0,55,0,  48,0,55,0, 48,0,52,0,  53,0,60,0,  50,0,55,0,  48,0,48,0],
       },
       // 3: Neon Snake — Retro cyber synthwave arp
       snake: {
@@ -691,15 +685,15 @@
         lead: [69,72,76,81, 79,76,72,76, 65,69,72,77, 76,72,69,72, 67,71,74,79, 76,74,71,74, 64,68,71,76, 79,76,71,68],
         bass: [45,0,45,57,  45,0,45,52,  41,0,41,53,  41,0,41,48,  43,0,43,55,  43,0,43,50,  40,0,40,52,  40,0,47,0],
       },
-      // 4: Neon Breakout — Bright arcade synth-pop
-      breakout: {
-        title: "炫光打砖块·霓虹节奏",
-        bpm: 142,
+      // 4: Classic Tetris — Iconic Korobeiniki 8-bit chiptune!
+      tetris: {
+        title: "俄罗斯方块·经典旋律",
+        bpm: 148,
         leadWave: "square",
         leadGain: 0.048,
-        bassGain: 0.062,
-        lead: [72,76,79,0, 84,79,76,0, 77,81,84,0, 79,76,74,0, 74,77,81,0, 83,79,74,0, 76,79,84,86, 84,0,79,0],
-        bass: [48,0,60,48, 55,0,48,0, 53,0,65,53, 55,0,48,0, 50,0,62,50, 55,0,67,55, 48,0,55,0, 48,60,55,0],
+        bassGain: 0.064,
+        lead: [76,0,71,72, 74,0,72,71, 69,0,69,72, 76,0,74,72, 71,0,71,72, 74,0,76,0, 72,0,69,0, 69,0,0,0],
+        bass: [40,52,40,52, 44,56,44,56, 45,57,45,57, 45,57,45,57, 44,56,44,56, 40,52,40,52, 45,57,45,57, 45,52,45,0],
       },
       // 5: Space Shooter — High-octane shmup boss theme
       space: {
@@ -722,9 +716,9 @@
         if (activeBiome === 3) return "mario_castle";
         return "mario_overworld";
       }
-      if (activeSlot === 2) return "tank";
+      if (activeSlot === 2) return "flappy";
       if (activeSlot === 3) return "snake";
-      if (activeSlot === 4) return "breakout";
+      if (activeSlot === 4) return "tetris";
       return "space";
     }
 
@@ -880,9 +874,9 @@
     const GAME_LABELS = {
       0: { name: "动态表盘", a: "跳/顶砖", b: "扔火球" },
       1: { name: "超级马里奥", a: "跳跃", b: "加速/火球" },
-      2: { name: "坦克大战", a: "开炮", b: "加速开炮" },
+      2: { name: "像素鸟", a: "拍翅飞", b: "拍翅" },
       3: { name: "霓虹贪吃蛇", a: "重开", b: "加速冲刺" },
-      4: { name: "炫光打砖块", a: "发球", b: "疾速滑板" },
+      4: { name: "俄罗斯方块", a: "旋转", b: "瞬间下落" },
       5: { name: "雷电战机", a: "连发激光", b: "散弹必杀" },
     };
 
@@ -996,6 +990,10 @@
         modeVal.textContent = "GAME OVER";
       } else if (slot === 1) {
         modeVal.textContent = WORLD_NAMES[stageIdx] || "1-1 草原";
+      } else if (slot === 2) {
+        modeVal.textContent = meta.name;
+      } else if (slot === 4) {
+        modeVal.textContent = `${meta.name} LV${stageIdx + 1}`;
       } else if (slot >= 2) {
         modeVal.textContent = `${meta.name} W${stageIdx + 1}`;
       } else {
