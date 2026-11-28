@@ -1,0 +1,1242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#090d16" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>MarioClock 横版蓝牙掌机</title>
+  <style>
+    :root {
+      --bg: #080c15;
+      --shell-top: #1c2438;
+      --shell-bot: #111726;
+      --shell-edge: #2d3a59;
+      --panel: #0c1220;
+      --text: #f3f6ff;
+      --muted: #8ea0c7;
+      --gold: #facc15;
+      --cyan: #22d3ee;
+      --green: #22c55e;
+      --pink: #f472b6;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #060911;
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", sans-serif;
+      touch-action: none;
+    }
+
+    /* Full-bleed horizontal handheld stage.
+       When opened on a portrait phone (even with iOS rotation lock ON),
+       auto-rotates 90deg into a native horizontal handheld! */
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(circle at 14% 18%, rgba(37, 99, 235, 0.22), transparent 46%),
+        radial-gradient(circle at 86% 82%, rgba(239, 68, 68, 0.18), transparent 46%),
+        var(--bg);
+      overflow: hidden;
+    }
+
+    #stage.force-landscape-cw {
+      width: 100dvh;
+      height: 100vw;
+      top: 50%;
+      left: 50%;
+      right: auto;
+      bottom: auto;
+      transform: translate(-50%, -50%) rotate(90deg);
+    }
+
+    #stage.force-landscape-ccw {
+      width: 100dvh;
+      height: 100vw;
+      top: 50%;
+      left: 50%;
+      right: auto;
+      bottom: auto;
+      transform: translate(-50%, -50%) rotate(-90deg);
+    }
+
+    /* Handheld Console Body: Left Grip (D-Pad) | Center Screen | Right Grip (A/B) */
+    .console {
+      width: 100%;
+      height: 100%;
+      max-width: 960px;
+      max-height: 460px;
+      display: grid;
+      grid-template-columns: minmax(172px, 215px) minmax(280px, 1fr) minmax(172px, 215px);
+      gap: 10px;
+      padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+               max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      align-items: stretch;
+    }
+
+    .grip {
+      background: linear-gradient(180deg, var(--shell-top), var(--shell-bot));
+      border: 1.5px solid var(--shell-edge);
+      border-radius: 30px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      padding: 10px;
+      box-shadow: inset 0 2px 10px rgba(255, 255, 255, 0.05), 0 12px 28px rgba(0, 0, 0, 0.5);
+    }
+
+    .grip-tag {
+      position: absolute;
+      top: 10px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: #5b6d96;
+      text-transform: uppercase;
+    }
+
+    /* Left 4-Way Cross D-Pad */
+    .dpad-cross {
+      display: grid;
+      grid-template-columns: 54px 54px 54px;
+      grid-template-rows: 54px 54px 54px;
+      gap: 4px;
+      align-items: center;
+      justify-items: center;
+      margin-top: 8px;
+    }
+
+    .dpad-center {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #182136, #0e1423);
+      border: 1px solid #2b3857;
+    }
+
+    .pad-key {
+      width: 54px;
+      height: 54px;
+      border-radius: 15px;
+      border: 2px solid #3a4a72;
+      background: linear-gradient(180deg, #2a3654, #1a2338);
+      color: #e6eeff;
+      font-size: 20px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 5px 0 #0a0f1c, 0 8px 14px rgba(0, 0, 0, 0.45);
+      touch-action: none;
+    }
+
+    .pad-key.pressed {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #0a0f1c, 0 0 16px rgba(59, 130, 246, 0.55);
+      background: linear-gradient(180deg, #3b82f6, #1d4ed8);
+      border-color: #93c5fd;
+      color: #fff;
+    }
+
+    /* Right Angled GBA/NES A & B Buttons */
+    .ab-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin-top: 4px;
+    }
+
+    /* Keep A/B buttons ergonomically clear of bottom-right viewport corner badges */
+    #stage.force-landscape-cw .grip.right-grip {
+      justify-content: flex-start;
+      padding-top: 24px;
+    }
+    #stage.force-landscape-cw .ab-col.a-col { transform: translateY(-28px); }
+    #stage.force-landscape-cw .ab-col.b-col { transform: translateY(8px); }
+
+    .ab-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ab-col.b-col { transform: translateY(18px); }
+    .ab-col.a-col { transform: translateY(-18px); }
+
+    .ab-btn {
+      width: 70px;
+      height: 70px;
+      border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, 0.24);
+      color: #fff;
+      font-size: 24px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 7px 0 rgba(0, 0, 0, 0.58), 0 12px 20px rgba(0, 0, 0, 0.45);
+      touch-action: none;
+    }
+
+    .ab-btn.btn-a { background: radial-gradient(circle at 35% 30%, #f87171, #dc2626 65%, #991b1b); }
+    .ab-btn.btn-b { background: radial-gradient(circle at 35% 30%, #fbbf24, #ea580c 65%, #9a3412); }
+
+    .ab-btn.pressed {
+      transform: translateY(5px) scale(0.96);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.65), 0 0 24px rgba(248, 113, 113, 0.72);
+      filter: brightness(1.18);
+    }
+
+    .ab-label {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    /* Center Console Bezel & Controls */
+    .center-deck {
+      background: linear-gradient(180deg, #161d2f, #0f1524);
+      border: 1.5px solid var(--shell-edge);
+      border-radius: 22px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.45), 0 12px 28px rgba(0, 0, 0, 0.45);
+      min-width: 0;
+    }
+
+    .header-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .conn-info {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      background: #64748b;
+      transition: all 0.2s;
+    }
+    .dot.connected { background: var(--green); box-shadow: 0 0 10px var(--green); }
+
+    .title-txt {
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hdr-btns {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .pill {
+      border: 1px solid var(--shell-edge);
+      background: #1d263d;
+      color: var(--text);
+      border-radius: 999px;
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .pill.on { border-color: rgba(34, 211, 238, 0.55); color: #cffafe; background: rgba(6, 182, 212, 0.18); }
+    .pill.primary { background: linear-gradient(135deg, #2563eb, #06b6d4); border-color: rgba(255,255,255,0.22); }
+    .pill.connected { background: linear-gradient(135deg, #059669, #10b981); border-color: rgba(255,255,255,0.22); }
+    .pill:active { transform: scale(0.94); }
+
+    /* Retro LCD Visor with Live BGM Equalizer */
+    .lcd {
+      background: linear-gradient(180deg, #071021, #0b1830);
+      border: 2px solid #263659;
+      border-radius: 12px;
+      padding: 6px 10px;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr 1fr;
+      align-items: center;
+      gap: 6px;
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.65);
+    }
+
+    .stat { display: flex; flex-direction: column; min-width: 0; }
+    .stat-label { font-size: 9px; color: #758cb8; letter-spacing: 0.06em; }
+    .stat-val {
+      font-size: 14px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--gold);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .stat-val.cyan { color: var(--cyan); }
+    .stat-val.green { color: #86efac; }
+
+    .bgm-strip {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid rgba(148, 163, 184, 0.12);
+      padding-top: 4px;
+      margin-top: 1px;
+      font-size: 10px;
+      color: #9bb4e0;
+    }
+
+    .eq-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 10px;
+      margin-right: 6px;
+    }
+    .eq-bars i {
+      display: block;
+      width: 3px;
+      height: 3px;
+      border-radius: 1px;
+      background: var(--cyan);
+      transition: height 0.08s;
+    }
+
+    .warn-inline {
+      display: none;
+      background: rgba(234, 179, 8, 0.16);
+      border: 1px solid rgba(250, 204, 21, 0.45);
+      color: #fef08a;
+      border-radius: 9px;
+      padding: 4px 8px;
+      font-size: 10px;
+      line-height: 1.3;
+    }
+
+    /* 6-Cartridge Picker */
+    .cartridge-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+    }
+
+    .cart-btn {
+      border: 1px solid var(--shell-edge);
+      background: var(--panel);
+      color: var(--muted);
+      border-radius: 9px;
+      padding: 5px 2px;
+      font-size: 10px;
+      font-weight: 800;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+      cursor: pointer;
+    }
+    .cart-btn .ico { font-size: 14px; }
+    .cart-btn.active {
+      background: linear-gradient(135deg, rgba(250, 204, 21, 0.25), rgba(249, 115, 22, 0.25));
+      border-color: var(--gold);
+      color: #fff7cc;
+    }
+    .cart-btn:active { transform: scale(0.94); }
+
+    /* Clock FX & Brightness Row */
+    .fx-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+    }
+
+    .fx-btn {
+      border: 1px solid var(--shell-edge);
+      background: #1a2338;
+      color: var(--text);
+      border-radius: 9px;
+      padding: 4px 2px;
+      font-size: 9.5px;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .fx-btn .ico { font-size: 13px; }
+    .fx-btn:active { transform: scale(0.93); background: #293654; }
+
+    .bright-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      color: var(--muted);
+    }
+    .bright-row .b-chip {
+      flex: 1;
+      border: 1px solid var(--shell-edge);
+      background: var(--panel);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 3px 2px;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .bright-row .b-chip.active {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      background: rgba(34, 211, 238, 0.14);
+    }
+
+    /* Compact height tuning for shorter landscape phones */
+    @media (max-height: 360px), (max-width: 680px) {
+      .console { grid-template-columns: 162px 1fr 162px; gap: 7px; padding: 6px 8px; }
+      .dpad-cross { grid-template-columns: 46px 46px 46px; grid-template-rows: 46px 46px 46px; }
+      .pad-key { width: 46px; height: 46px; font-size: 17px; border-radius: 13px; }
+      .dpad-center { width: 34px; height: 34px; }
+      .ab-btn { width: 60px; height: 60px; font-size: 21px; }
+      .ab-wrap { gap: 10px; }
+      .grip-tag { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div class="console">
+      <!-- LEFT GRIP: 4-Way Cross D-Pad -->
+      <div class="grip">
+        <div class="grip-tag">D-PAD</div>
+        <div class="dpad-cross">
+          <div></div>
+          <div id="keyUp" class="pad-key" data-bit="32">▲</div>
+          <div></div>
+          <div id="keyLeft" class="pad-key" data-bit="1">◀</div>
+          <div class="dpad-center"></div>
+          <div id="keyRight" class="pad-key" data-bit="2">▶</div>
+          <div></div>
+          <div id="keyDown" class="pad-key" data-bit="4">▼</div>
+          <div></div>
+        </div>
+      </div>
+
+      <!-- CENTER CONSOLE SCREEN & CONTROLS -->
+      <div class="center-deck">
+        <div class="header-bar">
+          <div class="conn-info">
+            <div id="connDot" class="dot"></div>
+            <div id="connSub" class="title-txt">MarioClock 横版掌机</div>
+          </div>
+          <div class="hdr-btns">
+            <button id="pauseBtn" class="pill" type="button" title="暂停/继续">⏸ 暂停</button>
+            <button id="bgmBtn" class="pill on" type="button">♪ 开</button>
+            <button id="sfxBtn" class="pill on" type="button">SFX</button>
+            <button id="rotBtn" class="pill" type="button" title="翻转横屏方向">🔄</button>
+            <button id="connectBtn" class="pill primary" type="button">连接蓝牙</button>
+          </div>
+        </div>
+
+        <div id="safariWarn" class="warn-inline">
+          当前浏览器不支持 Web Bluetooth：iPhone 请用免费的 <b>Bluefy</b> 浏览器打开（Android/电脑用 Chrome）。点击任意游戏卡带可先试听 8-bit BGM。
+        </div>
+
+        <div class="lcd">
+          <div class="stat">
+            <span class="stat-label">当前卡带</span>
+            <span id="modeVal" class="stat-val cyan">动态表盘</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">当前得分</span>
+            <span id="scoreVal" class="stat-val">0000</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">最高纪录</span>
+            <span id="bestVal" class="stat-val green">HI 0000</span>
+          </div>
+          <div class="bgm-strip">
+            <span style="display:inline-flex;align-items:center;min-width:0;overflow:hidden;">
+              <span class="eq-bars" id="eqBars"><i></i><i></i><i></i><i></i><i></i></span>
+              <span id="bgmName" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">♪ 星空八音盒（待解锁）</span>
+            </span>
+            <span id="statusHint" style="flex-shrink:0;margin-left:6px;">♥♥♥</span>
+          </div>
+          <div id="worldBar" style="grid-column:1/-1;display:none;align-items:center;gap:4px;padding-top:3px;border-top:1px solid rgba(148,163,184,0.12);">
+            <div style="flex:1;height:5px;background:#1a2744;border-radius:99px;overflow:hidden;">
+              <div id="progFill" style="width:0%;height:100%;background:linear-gradient(90deg,#22c55e,#facc15);"></div>
+            </div>
+            <span id="progTxt" style="font-size:9px;color:#93c5fd;min-width:24px;text-align:right;">0%</span>
+            <button class="w-pill" data-world="1" type="button" style="border:1px solid #334155;background:#17223a;color:#e2e8f0;border-radius:6px;padding:1px 5px;font-size:9px;font-weight:800;cursor:pointer;">1-1</button>
+            <button class="w-pill" data-world="2" type="button" style="border:1px solid #334155;background:#17223a;color:#64748b;border-radius:6px;padding:1px 5px;font-size:9px;font-weight:800;cursor:pointer;">1-2</button>
+            <button class="w-pill" data-world="3" type="button" style="border:1px solid #334155;background:#17223a;color:#64748b;border-radius:6px;padding:1px 5px;font-size:9px;font-weight:800;cursor:pointer;">1-3</button>
+            <button class="w-pill" data-world="4" type="button" style="border:1px solid #334155;background:#17223a;color:#64748b;border-radius:6px;padding:1px 5px;font-size:9px;font-weight:800;cursor:pointer;">1-4</button>
+          </div>
+        </div>
+
+        <div class="cartridge-grid">
+          <button class="cart-btn active" type="button" data-mode="0"><span class="ico">🕒</span>表盘</button>
+          <button class="cart-btn" type="button" data-mode="1"><span class="ico">🏃</span>马里奥</button>
+          <button class="cart-btn" type="button" data-mode="2"><span class="ico">🪖</span>坦克</button>
+          <button class="cart-btn" type="button" data-mode="3"><span class="ico">🐍</span>贪吃蛇</button>
+          <button class="cart-btn" type="button" data-mode="4"><span class="ico">🧱</span>打砖块</button>
+          <button class="cart-btn" type="button" data-mode="5"><span class="ico">👾</span>雷电</button>
+        </div>
+
+        <div class="fx-grid">
+          <button class="fx-btn" type="button" data-cmd="2" data-param="0"><span class="ico">🎆</span>烟花</button>
+          <button id="skyBtn" class="fx-btn" type="button" data-cmd="3" data-param="255"><span class="ico">🌤️</span>天空:自动</button>
+          <button id="weatherBtn" class="fx-btn" type="button" data-cmd="4" data-param="255"><span class="ico">🌦️</span>拱墅:自动</button>
+          <button class="fx-btn" type="button" data-cmd="5" data-param="0"><span class="ico">🍄</span>刷怪/火</button>
+          <button class="fx-btn" type="button" data-cmd="6" data-param="0"><span class="ico">⭐</span>无敌星</button>
+        </div>
+
+        <div class="bright-row">
+          <span>亮度</span>
+          <button class="b-chip active" type="button" data-bright="0">自动</button>
+          <button class="b-chip" type="button" data-bright="12">12%</button>
+          <button class="b-chip" type="button" data-bright="25">25%</button>
+          <button class="b-chip" type="button" data-bright="50">50%</button>
+          <button class="b-chip" type="button" data-bright="80">80%</button>
+        </div>
+      </div>
+
+      <!-- RIGHT GRIP: Angled B & A Buttons -->
+      <div class="grip right-grip">
+        <div class="grip-tag">ACTION</div>
+        <div class="ab-wrap">
+          <div class="ab-col b-col">
+            <div id="keyB" class="ab-btn btn-b" data-bit="16">B</div>
+            <div id="labelB" class="ab-label">扔火球</div>
+          </div>
+          <div class="ab-col a-col">
+            <div id="keyA" class="ab-btn btn-a" data-bit="8">A</div>
+            <div id="labelA" class="ab-label">跳/顶砖</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. Auto-Landscape Viewport Manager (Works even with iOS Portrait Lock ON!)
+    // =========================================================================
+    const stage = document.getElementById("stage");
+    let portraitFlipDir = "cw"; // "cw" (90deg) or "ccw" (-90deg)
+
+    function updateOrientationLayout() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      stage.classList.remove("force-landscape-cw", "force-landscape-ccw");
+      if (h > w) {
+        stage.classList.add(portraitFlipDir === "cw" ? "force-landscape-cw" : "force-landscape-ccw");
+      }
+    }
+    updateOrientationLayout();
+    window.addEventListener("resize", updateOrientationLayout);
+    window.addEventListener("orientationchange", () => setTimeout(updateOrientationLayout, 60));
+
+    document.getElementById("rotBtn").addEventListener("click", () => {
+      portraitFlipDir = portraitFlipDir === "cw" ? "ccw" : "cw";
+      updateOrientationLayout();
+      if (screen.orientation && typeof screen.orientation.lock === "function") {
+        screen.orientation.lock("landscape").catch(() => {});
+      }
+    });
+
+    // =========================================================================
+    // 2. Web Audio 8-Bit Chiptune Synthesizer (SFX + 6-Track Game BGM Sequencer)
+    // =========================================================================
+    let audioCtx = null;
+    let sfxEnabled = true;
+    let bgmEnabled = true;
+    let activeSlot = 0;       // 0=Clock, 1=Mario Adventure, 2=Tank, 3=Snake, 4=Breakout, 5=Space
+    let activeBiome = 0;      // Mario World 0=1-1, 1=1-2, 2=1-3, 3=1-4
+    let starPowerOn = false;
+    let gameIsOver = false;
+    let gameIsPaused = false;
+    let unlockedWorld = 1;
+
+    const eqBarEls = Array.from(document.querySelectorAll("#eqBars i"));
+    const bgmNameEl = document.getElementById("bgmName");
+
+    function midiToHz(n) {
+      return n ? 440 * Math.pow(2, (n - 69) / 12) : 0;
+    }
+
+    // Authentic 8-bit chiptune tracks (MIDI note numbers, 0 = rest, 16 steps or 32 steps per bar)
+    const BGM_TRACKS = {
+      // 0: Dynamic Clock — Gentle cozy 8-bit sky music-box
+      clock: {
+        title: "星空八音盒",
+        bpm: 96,
+        leadWave: "triangle",
+        leadGain: 0.042,
+        bassGain: 0.030,
+        lead: [72,0,76,0, 79,0,84,0, 81,0,79,0, 76,0,0,0, 74,0,77,0, 81,0,79,0, 76,0,74,0, 72,0,0,0],
+        bass: [48,0,0,0,  55,0,0,0,  53,0,0,0,  55,0,0,0, 50,0,0,0,  55,0,0,0,  52,0,0,0,  48,0,0,0],
+      },
+      // 1A: Mario Overworld Runner — Bouncy bright platformer groove
+      mario_overworld: {
+        title: "马里奥·地上大冒险",
+        bpm: 152,
+        leadWave: "square",
+        leadGain: 0.052,
+        bassGain: 0.062,
+        lead: [76,76,0,76, 0,72,76,0, 79,0,0,0, 67,0,0,0, 72,0,0,67, 0,0,64,0, 0,69,0,71, 0,70,69,0],
+        bass: [48,0,55,0,  48,0,55,0, 43,0,50,0, 43,0,47,0, 48,0,55,0, 45,0,52,0, 41,0,48,0, 43,0,50,0],
+      },
+      // 1B: Mario Underground Cavern — Groovy minor subterranean bass riff
+      mario_underground: {
+        title: "马里奥·幽蓝地下洞",
+        bpm: 146,
+        leadWave: "square",
+        leadGain: 0.048,
+        bassGain: 0.070,
+        lead: [60,72,57,69, 58,70,0,0, 0,0,0,0, 60,72,57,69, 58,70,0,0, 0,0,65,64, 63,0,62,0, 60,0,0,0],
+        bass: [36,48,33,45, 34,46,0,0, 36,0,43,0, 36,48,33,45, 34,46,0,0, 38,0,41,0, 39,0,38,0, 36,0,0,0],
+      },
+      // 1C: Mario Sky Cloud Bridges (World 1-3)
+      mario_sky: {
+        title: "1-3 高空云桥",
+        bpm: 156,
+        leadWave: "square",
+        leadGain: 0.050,
+        bassGain: 0.058,
+        lead: [79,0,76,72, 74,0,79,0, 81,84,81,79, 76,0,0,0, 77,0,74,71, 72,0,76,79, 84,0,79,76, 72,0,0,0],
+        bass: [48,0,55,0,  50,0,55,0, 53,0,60,0,  48,0,55,0, 50,0,55,0,  48,0,52,0, 53,0,55,0,  48,0,0,0],
+      },
+      // 1D: Mario Lava Castle Boss (World 1-4)
+      mario_castle: {
+        title: "1-4 库巴城堡 BOSS",
+        bpm: 164,
+        leadWave: "sawtooth",
+        leadGain: 0.042,
+        bassGain: 0.065,
+        lead: [62,65,69,74, 73,69,65,62, 63,66,70,75, 74,70,66,63, 62,65,68,74, 72,68,65,62, 69,68,67,65, 64,0,62,0],
+        bass: [38,38,45,38, 38,38,45,38, 39,39,46,39, 39,39,46,39, 38,38,44,38, 38,38,44,38, 45,0,43,0, 40,0,38,0],
+      },
+      // 1S: Invincibility Star Fever!
+      star_fever: {
+        title: "⭐ 无敌星狂飙!",
+        bpm: 186,
+        leadWave: "square",
+        leadGain: 0.056,
+        bassGain: 0.066,
+        lead: [72,72,72,0, 72,0,72,72, 74,74,74,0, 74,0,74,74, 76,76,76,0, 76,0,79,76, 74,72,74,76, 79,0,84,0],
+        bass: [48,60,48,60, 48,60,48,60, 50,62,50,62, 50,62,50,62, 52,64,52,64, 52,64,55,64, 50,62,55,67, 48,60,55,67],
+      },
+      // 2: Tank Battle — Heroic 8-bit armored march
+      tank: {
+        title: "坦克大战·钢铁进行曲",
+        bpm: 128,
+        leadWave: "square",
+        leadGain: 0.050,
+        bassGain: 0.065,
+        lead: [67,0,67,69, 71,0,74,0, 72,0,71,69, 67,0,0,0, 74,0,74,76, 79,0,76,0, 74,72,71,69, 71,0,67,0],
+        bass: [43,43,50,43, 47,47,50,47, 48,48,55,48, 43,43,50,43, 50,50,57,50, 48,48,55,48, 50,50,54,50, 43,0,43,0],
+      },
+      // 3: Neon Snake — Retro cyber synthwave arp
+      snake: {
+        title: "霓虹贪吃蛇·赛博电音",
+        bpm: 136,
+        leadWave: "triangle",
+        leadGain: 0.060,
+        bassGain: 0.068,
+        lead: [69,72,76,81, 79,76,72,76, 65,69,72,77, 76,72,69,72, 67,71,74,79, 76,74,71,74, 64,68,71,76, 79,76,71,68],
+        bass: [45,0,45,57,  45,0,45,52,  41,0,41,53,  41,0,41,48,  43,0,43,55,  43,0,43,50,  40,0,40,52,  40,0,47,0],
+      },
+      // 4: Neon Breakout — Bright arcade synth-pop
+      breakout: {
+        title: "炫光打砖块·霓虹节奏",
+        bpm: 142,
+        leadWave: "square",
+        leadGain: 0.048,
+        bassGain: 0.062,
+        lead: [72,76,79,0, 84,79,76,0, 77,81,84,0, 79,76,74,0, 74,77,81,0, 83,79,74,0, 76,79,84,86, 84,0,79,0],
+        bass: [48,0,60,48, 55,0,48,0, 53,0,65,53, 55,0,48,0, 50,0,62,50, 55,0,67,55, 48,0,55,0, 48,60,55,0],
+      },
+      // 5: Space Shooter — High-octane shmup boss theme
+      space: {
+        title: "雷电战机·星际突击",
+        bpm: 166,
+        leadWave: "sawtooth",
+        leadGain: 0.044,
+        bassGain: 0.068,
+        lead: [64,0,67,71, 76,0,74,71, 72,0,71,67, 69,0,66,0, 64,67,71,76, 79,0,78,76, 74,71,74,78, 76,0,0,0],
+        bass: [40,40,52,40, 40,40,52,40, 48,48,60,48, 45,45,57,45, 40,40,52,40, 43,43,55,43, 47,47,59,47, 40,40,52,40],
+      },
+    };
+
+    function pickTrackKey() {
+      if (starPowerOn && (activeSlot === 0 || activeSlot === 1)) return "star_fever";
+      if (activeSlot === 0) return "clock";
+      if (activeSlot === 1) {
+        if (activeBiome === 1) return "mario_underground";
+        if (activeBiome === 2) return "mario_sky";
+        if (activeBiome === 3) return "mario_castle";
+        return "mario_overworld";
+      }
+      if (activeSlot === 2) return "tank";
+      if (activeSlot === 3) return "snake";
+      if (activeSlot === 4) return "breakout";
+      return "space";
+    }
+
+    let bgmTimer = null;
+    let bgmStep = 0;
+    let nextNoteTime = 0;
+    let currentTrackKey = "clock";
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      if (audioCtx && bgmEnabled && !bgmTimer) {
+        startBgmLoop();
+      }
+      return audioCtx;
+    }
+
+    function playBgmNote(freq, time, dur, wave, gainAmt) {
+      if (!audioCtx || !freq) return;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = wave;
+      osc.frequency.setValueAtTime(freq, time);
+      g.gain.setValueAtTime(0.0001, time);
+      g.gain.linearRampToValueAtTime(gainAmt, time + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0008, time + dur);
+      osc.connect(g);
+      g.connect(audioCtx.destination);
+      osc.start(time);
+      osc.stop(time + dur + 0.015);
+    }
+
+    function updateBgmLabel() {
+      const key = pickTrackKey();
+      const track = BGM_TRACKS[key] || BGM_TRACKS.clock;
+      if (!bgmEnabled) {
+        bgmNameEl.textContent = `♪ ${track.title}（已静音）`;
+      } else if (gameIsPaused) {
+        bgmNameEl.textContent = "⏸ 游戏已暂停";
+      } else if (gameIsOver) {
+        bgmNameEl.textContent = "♪ GAME OVER";
+      } else if (!audioCtx || audioCtx.state !== "running") {
+        bgmNameEl.textContent = `♪ ${track.title}（轻触开启）`;
+      } else {
+        bgmNameEl.textContent = `♪ ${track.title}`;
+      }
+    }
+
+    function animateEq(active) {
+      eqBarEls.forEach((bar, i) => {
+        if (!active) {
+          bar.style.height = "2px";
+        } else {
+          const h = 3 + Math.floor(((Math.sin(bgmStep * 0.9 + i * 1.4) + 1) * 0.5) * 7);
+          bar.style.height = `${h}px`;
+        }
+      });
+    }
+
+    function scheduleBgmTick() {
+      if (!audioCtx || audioCtx.state !== "running" || !bgmEnabled || gameIsOver || gameIsPaused) {
+        animateEq(false);
+        updateBgmLabel();
+        return;
+      }
+      const key = pickTrackKey();
+      if (key !== currentTrackKey) {
+        currentTrackKey = key;
+        bgmStep = 0;
+        nextNoteTime = audioCtx.currentTime + 0.04;
+      }
+      const track = BGM_TRACKS[currentTrackKey] || BGM_TRACKS.clock;
+      const stepSec = 60 / track.bpm / 2; // eighth-note pulse
+
+      if (nextNoteTime < audioCtx.currentTime - 0.15) {
+        nextNoteTime = audioCtx.currentTime + 0.03;
+      }
+
+      while (nextNoteTime < audioCtx.currentTime + 0.14) {
+        const idx = bgmStep % track.lead.length;
+        const leadMidi = track.lead[idx];
+        const bassMidi = track.bass[idx];
+        if (leadMidi) playBgmNote(midiToHz(leadMidi), nextNoteTime, stepSec * 0.82, track.leadWave, track.leadGain);
+        if (bassMidi) playBgmNote(midiToHz(bassMidi), nextNoteTime, stepSec * 0.72, "triangle", track.bassGain);
+        nextNoteTime += stepSec;
+        bgmStep = (bgmStep + 1) % track.lead.length;
+      }
+      animateEq(true);
+      updateBgmLabel();
+    }
+
+    function startBgmLoop() {
+      if (bgmTimer || !audioCtx) return;
+      nextNoteTime = audioCtx.currentTime + 0.05;
+      bgmTimer = setInterval(scheduleBgmTick, 45);
+      updateBgmLabel();
+    }
+
+    function tone(freq, start, dur, type = "square", gainVal = 0.11, slideTo = null) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime + start;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+      g.gain.setValueAtTime(gainVal, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.01);
+    }
+
+    function playSfx(id) {
+      if (!sfxEnabled || !id) return;
+      switch (id) {
+        case 1: tone(280, 0, 0.11, "square", 0.11, 660); break;
+        case 2: tone(988, 0, 0.07, "square", 0.12); tone(1319, 0.07, 0.2, "square", 0.12); break;
+        case 3: tone(220, 0, 0.07, "triangle", 0.17, 480); tone(160, 0.06, 0.08, "square", 0.09, 90); break;
+        case 4: tone(170, 0, 0.08, "triangle", 0.15, 95); break;
+        case 5: tone(780, 0, 0.07, "sawtooth", 0.09, 260); break;
+        case 6: [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, i * 0.05, 0.07, "square", 0.11)); break;
+        case 7: [494, 440, 392, 330, 262].forEach((f, i) => tone(f, i * 0.085, 0.1, "sawtooth", 0.12)); break;
+        case 8: tone(360, 0, 0.13, "sine", 0.1, 920); tone(140, 0.12, 0.16, "sawtooth", 0.11, 55); break;
+        case 9: [659, 784, 988, 1319].forEach((f, i) => tone(f, i * 0.065, 0.11, "square", 0.12)); break;
+      }
+      if (navigator.vibrate) {
+        if (id === 7) navigator.vibrate([40, 30, 70]);
+        else if (id === 3 || id === 8) navigator.vibrate(22);
+        else navigator.vibrate(10);
+      }
+    }
+
+    // =========================================================================
+    // 3. BLE GATT Controller & Telemetry Sync
+    // =========================================================================
+    const SERVICE_UUID = "4d617269-6f43-6c6f-636b-000000000001";
+    const CONTROL_UUID = "4d617269-6f43-6c6f-636b-000000000002";
+    const STATE_UUID   = "4d617269-6f43-6c6f-636b-000000000003";
+    const OP_PAD = 0x01;
+    const OP_CMD = 0x02;
+
+    const SKY_NAMES = ["自动", "晨曦", "晴天", "黄昏", "星空"];
+    const WEATHER_NAMES = ["晴", "多云", "雨", "雪", "流星"];
+    const WORLD_NAMES = ["1-1 草原", "1-2 地下", "1-3 云桥", "1-4 城堡"];
+    const GAME_LABELS = {
+      0: { name: "动态表盘", a: "跳/顶砖", b: "扔火球" },
+      1: { name: "超级马里奥", a: "跳跃", b: "加速/火球" },
+      2: { name: "坦克大战", a: "开炮", b: "加速开炮" },
+      3: { name: "霓虹贪吃蛇", a: "重开", b: "加速冲刺" },
+      4: { name: "炫光打砖块", a: "发球", b: "疾速滑板" },
+      5: { name: "雷电战机", a: "连发激光", b: "散弹必杀" },
+    };
+
+    let bleDevice = null;
+    let controlChar = null;
+    let stateChar = null;
+
+    const activePointers = new Map();
+    const keyboardBits = new Set();
+    let lastSentMask = 0;
+    const writeQueue = [];
+    let writing = false;
+
+    const connDot = document.getElementById("connDot");
+    const connSub = document.getElementById("connSub");
+    const connectBtn = document.getElementById("connectBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const bgmBtn = document.getElementById("bgmBtn");
+    const sfxBtn = document.getElementById("sfxBtn");
+    const worldBar = document.getElementById("worldBar");
+    const progFill = document.getElementById("progFill");
+    const progTxt = document.getElementById("progTxt");
+    const modeVal = document.getElementById("modeVal");
+    const scoreVal = document.getElementById("scoreVal");
+    const bestVal = document.getElementById("bestVal");
+    const skyBtn = document.getElementById("skyBtn");
+    const weatherBtn = document.getElementById("weatherBtn");
+    const labelA = document.getElementById("labelA");
+    const labelB = document.getElementById("labelB");
+    const statusHint = document.getElementById("statusHint");
+
+    if (!navigator.bluetooth) {
+      document.getElementById("safariWarn").style.display = "block";
+      connSub.textContent = "请用 Bluefy / Chrome";
+    }
+
+    function enqueueWrite(bytes, coalescablePad = false) {
+      if (!controlChar) return;
+      if (coalescablePad) {
+        for (let i = writeQueue.length - 1; i >= 0; i--) {
+          if (writeQueue[i][0] === OP_PAD) writeQueue.splice(i, 1);
+        }
+      }
+      writeQueue.push(new Uint8Array(bytes));
+      drainWrites();
+    }
+
+    async function drainWrites() {
+      if (writing || !controlChar || writeQueue.length === 0) return;
+      writing = true;
+      while (writeQueue.length > 0 && controlChar) {
+        const pkt = writeQueue.shift();
+        try {
+          if (typeof controlChar.writeValueWithoutResponse === "function") {
+            await controlChar.writeValueWithoutResponse(pkt);
+          } else {
+            await controlChar.writeValue(pkt);
+          }
+        } catch (err) {
+          console.warn("BLE write error:", err);
+          break;
+        }
+      }
+      writing = false;
+    }
+
+    function sendCommand(cmdId, param = 0) {
+      ensureAudio();
+      enqueueWrite([OP_CMD, cmdId & 0xFF, param & 0xFF], false);
+    }
+
+    function computeMask() {
+      let mask = 0;
+      for (const b of activePointers.values()) mask |= b;
+      for (const b of keyboardBits.values()) mask |= b;
+      return mask & 0x3F;
+    }
+
+    function syncPad(force = false) {
+      const mask = computeMask();
+      document.querySelectorAll("[data-bit]").forEach((el) => {
+        const bit = Number(el.dataset.bit);
+        el.classList.toggle("pressed", (mask & bit) !== 0);
+      });
+      if (force || mask !== lastSentMask) {
+        lastSentMask = mask;
+        enqueueWrite([OP_PAD, mask], true);
+      }
+    }
+
+    function selectGameUi(slot, isOver, stageIdx) {
+      activeSlot = slot;
+      gameIsOver = isOver;
+      if (slot === 1) activeBiome = stageIdx;
+      const meta = GAME_LABELS[slot] || GAME_LABELS[0];
+      document.querySelectorAll("[data-mode]").forEach((b) => {
+        b.classList.toggle("active", Number(b.dataset.mode) === slot);
+      });
+      worldBar.style.display = (slot === 1) ? "flex" : "none";
+      document.querySelectorAll("[data-world]").forEach((wb) => {
+        const w = Number(wb.dataset.world);
+        const isUnlocked = w <= unlockedWorld;
+        const isCurrent = (slot === 1) && (w === stageIdx + 1);
+        wb.style.borderColor = isCurrent ? "#facc15" : (isUnlocked ? "#38bdf8" : "#334155");
+        wb.style.color = isCurrent ? "#fef08a" : (isUnlocked ? "#e2e8f0" : "#64748b");
+        wb.textContent = isUnlocked ? `1-${w}` : `🔒${w}`;
+      });
+      labelA.textContent = isOver ? "再玩一次" : meta.a;
+      labelB.textContent = isOver ? "返回表盘" : meta.b;
+      if (isOver) {
+        modeVal.textContent = "GAME OVER";
+      } else if (slot === 1) {
+        modeVal.textContent = WORLD_NAMES[stageIdx] || "1-1 草原";
+      } else if (slot >= 2) {
+        modeVal.textContent = `${meta.name} W${stageIdx + 1}`;
+      } else {
+        modeVal.textContent = meta.name;
+      }
+      updateBgmLabel();
+    }
+
+    function applyTelemetry(dataView) {
+      if (!dataView || dataView.byteLength < 8 || dataView.getUint8(0) !== 0xA1) return;
+      const mode = dataView.getUint8(1);
+      const sfx = dataView.getUint8(2);
+      const flags = dataView.getUint8(3);
+      const score = dataView.getUint16(4, true);
+      const highScore = dataView.getUint16(6, true);
+      const skyIdx = dataView.byteLength >= 9 ? dataView.getUint8(8) : 0;
+      const weatherMode = dataView.byteLength >= 10 ? dataView.getUint8(9) : 0;
+      const tempC = dataView.byteLength >= 11 ? dataView.getInt8(10) : 127;
+      const metaByte = dataView.byteLength >= 12 ? dataView.getUint8(11) : 0;
+      const progPct = dataView.byteLength >= 13 ? dataView.getUint8(12) : 0;
+
+      const slot = mode === 0 ? 0 : Math.ceil(mode / 2);
+      const isOver = mode >= 2 && (mode % 2 === 0);
+      const f0 = (flags & 1) !== 0;
+      const f1 = (flags & 2) !== 0;
+      const stageIdx = (flags >> 2) & 3;
+      const effWeather = (flags >> 4) & 7;
+      const weatherSynced = (flags & 0x80) !== 0;
+
+      const lives = metaByte & 7;
+      gameIsPaused = (metaByte & 8) !== 0;
+      const uWorld = (metaByte >> 4) & 7;
+      if (uWorld >= 1 && uWorld <= 4) unlockedWorld = uWorld;
+
+      pauseBtn.classList.toggle("on", gameIsPaused);
+      pauseBtn.textContent = gameIsPaused ? "▶ 继续" : "⏸ 暂停";
+      if (slot === 1) {
+        statusHint.textContent = "♥".repeat(Math.max(0, Math.min(5, lives))) || "0命";
+        progFill.style.width = `${Math.min(100, progPct)}%`;
+        progTxt.textContent = `${Math.min(100, progPct)}%`;
+      }
+
+      starPowerOn = (slot === 0 || slot === 1) && f1;
+      selectGameUi(slot, isOver, stageIdx);
+      scoreVal.textContent = String(score).padStart(4, "0");
+      const badge = f1 ? " ⭐" : (f0 ? " 🔥" : "");
+      bestVal.textContent = "HI " + String(highScore).padStart(4, "0") + badge;
+
+      skyBtn.innerHTML = `<span class="ico">🌤️</span>天空:${SKY_NAMES[skyIdx] || "自动"}`;
+      const wName = WEATHER_NAMES[effWeather] || "晴";
+      if (weatherMode === 0) {
+        const tempStr = (weatherSynced && tempC !== 127) ? `${tempC}°` : "";
+        weatherBtn.innerHTML = `<span class="ico">🌦️</span>拱墅:${wName}${tempStr}`;
+      } else {
+        weatherBtn.innerHTML = `<span class="ico">🌦️</span>手动:${wName}`;
+      }
+
+      if (sfx > 0) playSfx(sfx);
+    }
+
+    function setConnUi(connected, label) {
+      connDot.classList.toggle("connected", connected);
+      connectBtn.classList.toggle("connected", connected);
+      connectBtn.textContent = connected ? "已连接" : "连接蓝牙";
+      connSub.textContent = label;
+      statusHint.textContent = connected ? "已连线" : "待连接";
+    }
+
+    async function connectBle() {
+      ensureAudio();
+      if (!navigator.bluetooth) {
+        alert("请在 iPhone 上安装免费的 Bluefy 浏览器打开本页面，或在 Android / 电脑 Chrome 中打开。");
+        return;
+      }
+      if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
+        bleDevice.gatt.disconnect();
+        return;
+      }
+
+      try {
+        setConnUi(false, "搜索 MarioClock...");
+        try {
+          bleDevice = await navigator.bluetooth.requestDevice({
+            filters: [{ services: [SERVICE_UUID] }, { namePrefix: "Mario" }],
+            optionalServices: [SERVICE_UUID]
+          });
+        } catch (filterErr) {
+          if (filterErr && filterErr.name === "NotFoundError") throw filterErr;
+          bleDevice = await navigator.bluetooth.requestDevice({
+            acceptAllDevices: true,
+            optionalServices: [SERVICE_UUID]
+          });
+        }
+
+        bleDevice.addEventListener("gattserverdisconnected", () => {
+          controlChar = null;
+          stateChar = null;
+          writeQueue.length = 0;
+          setConnUi(false, "已断开 · 点击重连");
+        });
+
+        setConnUi(false, "正在握手...");
+        const server = await bleDevice.gatt.connect();
+        const service = await server.getPrimaryService(SERVICE_UUID);
+        controlChar = await service.getCharacteristic(CONTROL_UUID);
+        stateChar = await service.getCharacteristic(STATE_UUID);
+
+        await stateChar.startNotifications();
+        stateChar.addEventListener("characteristicvaluechanged", (e) => applyTelemetry(e.target.value));
+
+        setConnUi(true, `${bleDevice.name || "MarioClock"}`);
+        playSfx(6);
+        sendCommand(0x08, 0);
+      } catch (err) {
+        console.error(err);
+        setConnUi(false, err.name === "NotFoundError" ? "已取消" : "连接失败请重试");
+      }
+    }
+
+    connectBtn.addEventListener("click", connectBle);
+
+    pauseBtn.addEventListener("click", () => {
+      if (activeSlot === 0) return;
+      sendCommand(0x09, 0);
+    });
+
+    document.querySelectorAll("[data-world]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const w = Number(btn.dataset.world);
+        if (w > unlockedWorld) return;
+        ensureAudio();
+        sendCommand(0x0A, w);
+      });
+    });
+
+    bgmBtn.addEventListener("click", () => {
+      bgmEnabled = !bgmEnabled;
+      bgmBtn.classList.toggle("on", bgmEnabled);
+      bgmBtn.textContent = bgmEnabled ? "♪ 开" : "♪ 关";
+      if (bgmEnabled) ensureAudio();
+      updateBgmLabel();
+    });
+
+    sfxBtn.addEventListener("click", () => {
+      sfxEnabled = !sfxEnabled;
+      sfxBtn.classList.toggle("on", sfxEnabled);
+      sfxBtn.textContent = sfxEnabled ? "SFX" : "静音";
+      if (sfxEnabled) playSfx(2);
+    });
+
+    document.querySelectorAll("[data-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        ensureAudio();
+        const slot = Number(btn.dataset.mode);
+        starPowerOn = false;
+        selectGameUi(slot, false, 0);
+        playSfx(6);
+        sendCommand(0x01, slot);
+      });
+    });
+
+    document.querySelectorAll("[data-cmd]").forEach((btn) => {
+      btn.addEventListener("click", () => sendCommand(Number(btn.dataset.cmd), Number(btn.dataset.param)));
+    });
+
+    document.querySelectorAll("[data-bright]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-bright]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        sendCommand(0x07, Number(btn.dataset.bright));
+      });
+    });
+
+    // Multi-touch pointer bindings (works seamlessly in both native & CSS-rotated landscape!)
+    const DPAD_BITS = new Set([1, 2, 4, 32]);
+    function hitBitAt(x, y) {
+      const el = document.elementFromPoint(x, y);
+      const target = el && el.closest ? el.closest("[data-bit]") : null;
+      return target ? Number(target.dataset.bit) : 0;
+    }
+
+    document.querySelectorAll("[data-bit]").forEach((el) => {
+      el.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        ensureAudio();
+        activePointers.set(e.pointerId, Number(el.dataset.bit));
+        syncPad();
+      });
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      const oldBit = activePointers.get(e.pointerId);
+      if (DPAD_BITS.has(oldBit)) {
+        const nextBit = hitBitAt(e.clientX, e.clientY);
+        if (DPAD_BITS.has(nextBit) && nextBit !== oldBit) {
+          activePointers.set(e.pointerId, nextBit);
+          syncPad();
+        }
+      }
+    });
+
+    function releasePointer(e) {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.delete(e.pointerId);
+      syncPad();
+    }
+    window.addEventListener("pointerup", releasePointer);
+    window.addEventListener("pointercancel", releasePointer);
+    window.addEventListener("blur", () => {
+      activePointers.clear();
+      keyboardBits.clear();
+      syncPad(true);
+    });
+
+    // Keyboard controls for desktop Chrome testing
+    const KEY_MAP = {
+      ArrowLeft: 1, KeyA: 1,
+      ArrowRight: 2, KeyD: 2,
+      ArrowDown: 4, KeyS: 4,
+      ArrowUp: 32, KeyW: 32,
+      Space: 8, KeyZ: 8, KeyJ: 8,
+      KeyX: 16, ShiftLeft: 16, ShiftRight: 16, KeyK: 16
+    };
+    window.addEventListener("keydown", (e) => {
+      const bit = KEY_MAP[e.code];
+      if (!bit) return;
+      e.preventDefault();
+      ensureAudio();
+      if (!keyboardBits.has(bit)) {
+        keyboardBits.add(bit);
+        syncPad();
+      }
+    });
+    window.addEventListener("keyup", (e) => {
+      const bit = KEY_MAP[e.code];
+      if (!bit) return;
+      e.preventDefault();
+      keyboardBits.delete(bit);
+      syncPad();
+    });
+  </script>
+</body>
+</html>

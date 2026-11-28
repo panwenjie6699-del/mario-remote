@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clockwise 表盘图像模拟与预览面板</title>
+    <link rel="icon" href="data:,">
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --card-bg: rgba(17, 24, 39, 0.7);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --accent-glow: rgba(147, 51, 234, 0.5);
+            --accent-solid: #a855f7;
+            --accent-green: #10b981;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(88, 28, 135, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(15, 118, 110, 0.15) 0px, transparent 50%);
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            min-height: 100vh;
+            padding: 2rem 1rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            max-width: 1200px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 1rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            background: linear-gradient(to right, #a855f7, #06b6d4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.05em;
+        }
+
+        header p {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+        }
+
+        .main-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        @media (max-width: 900px) {
+            .main-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 1.5rem;
+            backdrop-filter: blur(12px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .card-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            border-left: 4px solid var(--accent-solid);
+            padding-left: 0.75rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* 模拟器显示区域 */
+        .simulator-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+            flex-grow: 1;
+        }
+
+        .matrix-wrapper {
+            position: relative;
+            width: 448px;
+            height: 448px;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.8), 0 0 20px var(--accent-glow);
+            background-color: #000;
+            border: 4px solid #1e293b;
+        }
+
+        .matrix-canvas {
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+            display: block;
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* 像素网格遮罩 */
+        .pixel-grid-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            background-image: 
+                linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+            background-size: calc(100% / 64) calc(100% / 64);
+            z-index: 5;
+            display: block;
+        }
+
+        .pixel-grid-overlay.dense {
+            background-image: 
+                radial-gradient(circle, transparent 43%, rgba(0, 0, 0, 0.85) 65%);
+            background-size: calc(100% / 64) calc(100% / 64);
+        }
+
+        .matrix-status-bar {
+            display: flex;
+            width: 100%;
+            justify-content: space-between;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            background: rgba(0, 0, 0, 0.2);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+        }
+
+        .matrix-status-bar span strong {
+            color: var(--accent-solid);
+        }
+
+        /* 遮罩，用于模拟亮度 */
+        .brightness-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: black;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* 控制菜单元素 */
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .control-label {
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .control-label span.value-display {
+            color: var(--accent-solid);
+        }
+
+        .select-input, .text-input {
+            width: 100%;
+            background: rgba(30, 41, 59, 0.5);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 0.75rem;
+            border-radius: 8px;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .select-input:focus, .text-input:focus {
+            border-color: var(--accent-solid);
+        }
+
+        .range-slider {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #1e293b;
+            outline: none;
+            margin: 0.5rem 0;
+        }
+
+        .range-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--accent-solid);
+            cursor: pointer;
+            box-shadow: 0 0 8px var(--accent-solid);
+            transition: transform 0.1s;
+        }
+
+        .range-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        .toggle-switch-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.25rem 0;
+        }
+
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #1e293b;
+            transition: .3s;
+            border-radius: 24px;
+            border: 1px solid var(--border-color);
+        }
+
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .3s;
+            border-radius: 50%;
+        }
+
+        input:checked + .toggle-slider {
+            background-color: var(--accent-solid);
+        }
+
+        input:checked + .toggle-slider:before {
+            transform: translateX(20px);
+        }
+
+        /* 按钮样式 */
+        .btn {
+            background: linear-gradient(135deg, var(--accent-solid), #7c3aed);
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+            box-shadow: 0 4px 12px rgba(168, 85, 247, 0.3);
+        }
+
+        .btn:hover {
+            opacity: 0.9;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(168, 85, 247, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-secondary {
+            background: #1e293b;
+            border: 1px solid var(--border-color);
+            box-shadow: none;
+        }
+
+        .btn-secondary:hover {
+            background: #334155;
+            box-shadow: none;
+        }
+
+        /* 网格列 */
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+
+
+        /* 帮助文本 */
+        .info-block {
+            background: rgba(30, 41, 59, 0.3);
+            padding: 1rem;
+            border-radius: 8px;
+            border-left: 4px solid #3b82f6;
+            font-size: 0.85rem;
+            line-height: 1.5;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Clockwise 智能点阵时钟</h1>
+            <p>表盘渲染仿真与在线预览控制台</p>
+        </header>
+
+        <div class="main-layout">
+            <!-- 左侧：模拟器显示 -->
+            <div class="card">
+                <div class="card-title">
+                    <span>虚拟 LED 点阵屏 (64x64)</span>
+                    <span id="active-tag" style="font-size: 0.8rem; background: var(--accent-solid); padding: 0.2rem 0.6rem; border-radius: 12px; color: white;">坦克大战 · 质感优化预览</span>
+                </div>
+                
+                <div class="simulator-container">
+                    <div class="matrix-wrapper">
+                        <!-- 亮度遮罩 -->
+                        <div id="brightness-overlay" class="brightness-overlay"></div>
+                        <!-- 点阵屏网格覆盖层 -->
+                        <div id="grid-overlay" class="pixel-grid-overlay dense"></div>
+                        <!-- 画布 -->
+                        <canvas id="matrix-canvas" class="matrix-canvas" width="64" height="64" role="img" aria-label="64×64 坦克大战时钟预览"></canvas>
+                    </div>
+
+                    <div class="matrix-status-bar">
+                        <span>分辨率: <strong>64 x 64</strong></span>
+                        <span id="fps-display">帧率: <strong>60 FPS</strong></span>
+                        <span id="time-display">模拟时间: <strong>12:00:00</strong></span>
+                    </div>
+                </div>
+
+                <div class="info-block">
+                    <strong>提示：</strong> 当前是 64×64、RGB565 的浏览器优化提案，尚未更新设备。支持同一场战斗的原版／优化版对比。六张地图每 45 秒轮换，水域、桥梁、草丛、冰面和可破坏砖墙保留原有玩法；点击画面或按空格齐射。
+                </div>
+            </div>
+
+            <!-- 右侧：控制面板 -->
+            <div class="card">
+                <div class="card-title">模拟器参数控制</div>
+                <div class="grid-2">
+                    <div class="control-group"><label class="control-label" for="visual-style">显示效果对比</label><select id="visual-style" class="select-input"><option value="enhanced">优化版 · 立体地形与坦克</option><option value="original">原版 · 当前固件绘制风格</option></select></div>
+                    <div class="control-group"><label class="control-label" for="clock-palette">时间配色（优化版）</label><select id="clock-palette" class="select-input"><option value="warm">统一暖白 · 清晰耐看</option><option value="classic">经典白金双色</option><option value="ice">冰白 · 夜战风格</option></select></div>
+                </div>
+                <div class="grid-2">
+                    <div class="control-group"><label class="control-label" for="preview-scale">预览尺寸</label><select id="preview-scale" class="select-input"><option value="448">7× 放大查看</option><option value="256">4× 放大查看</option><option value="64">1× 原生分辨率</option></select></div>
+                    <div class="control-group"><button id="pause-battle" class="btn" style="height:43px;margin-top:1.5rem" aria-pressed="false">暂停战斗</button></div>
+                </div>
+                <div class="control-group">
+                    <label class="control-label" for="map-select">战场地图</label>
+                    <select id="map-select" class="select-input">
+                        <option value="auto">跟随时间 · 自动轮换</option>
+                        <option value="0">白昼 · 沙漠要塞</option>
+                        <option value="1">白昼 · 河谷桥头</option>
+                        <option value="2">白昼 · 城镇废墟</option>
+                        <option value="3">夜战 · 月光雪原</option>
+                        <option value="4">夜战 · 森林伏击</option>
+                        <option value="5">夜战 · 港口基地</option>
+                    </select>
+                    <p id="map-status" style="color:var(--text-secondary);font-size:.85rem;margin-top:10px;" aria-live="polite"></p>
+                </div>
+
+                <!-- 2. 时间和动画配置 -->
+                <div class="control-group">
+                    <div class="toggle-switch-container">
+                        <span class="control-label" style="margin:0;">同步本地真实时间</span>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="live-time-toggle" checked>
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div id="manual-time-controls" style="display: none;" class="control-group">
+                    <div class="control-group">
+                        <label class="control-label">
+                            <span>模拟时针 (小时)</span>
+                            <span class="value-display" id="hour-val">12</span>
+                        </label>
+                        <input type="range" id="hour-slider" class="range-slider" min="0" max="23" value="12">
+                    </div>
+                    <div class="control-group">
+                        <label class="control-label">
+                            <span>模拟分针 (分钟)</span>
+                            <span class="value-display" id="minute-val">0</span>
+                        </label>
+                        <input type="range" id="minute-slider" class="range-slider" min="0" max="59" value="0">
+                    </div>
+                </div>
+
+                <div class="grid-2">
+                    <div class="control-group">
+                        <label class="control-label">动画更新速度</label>
+                        <select id="anim-speed" class="select-input">
+                            <option value="1">1x 正常速度</option>
+                            <option value="2">2x 速度</option>
+                            <option value="5">5x 速度</option>
+                            <option value="10">10x 速度</option>
+                        </select>
+                    </div>
+                    <div class="control-group" style="justify-content: flex-end;">
+                        <button id="trigger-event-btn" class="btn" style="height: 43px; margin-top: 1.5rem;">全队开火</button>
+                    </div>
+                </div>
+
+                <hr style="border: 0; border-top: 1px solid var(--border-color);">
+
+                <!-- 3. 硬件和引脚校验模拟 -->
+                <div class="card-title" style="font-size: 1.1rem;">硬件仿真调节</div>
+
+                <div class="control-group">
+                    <label class="control-label">
+                        <span>预览亮度（非硬件 PWM 标定）</span>
+                        <span class="value-display" id="bright-val">90%</span>
+                    </label>
+                    <input type="range" id="bright-slider" class="range-slider" min="10" max="255" value="230">
+                </div>
+
+                <div class="grid-2">
+                    <div class="control-group">
+                        <label class="control-label">旋转方向</label>
+                        <select id="rotate-select" class="select-input">
+                            <option value="0">0° (正常)</option>
+                            <option value="1">90° (顺时针旋转)</option>
+                            <option value="2">180° (倒置)</option>
+                            <option value="3">270° (逆时针旋转)</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <label class="control-label">网格效果</label>
+                        <select id="grid-select" class="select-input">
+                            <option value="dense">拟真圆孔 LED</option>
+                            <option value="thin">网格细线条</option>
+                            <option value="none">关闭网格 (纯像素)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid-2" style="margin-top: 0.5rem;">
+                    <div class="toggle-switch-container">
+                        <span class="control-label" style="font-size: 0.85rem;">交换绿/蓝引脚 (RB.G)</span>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="swap-gb">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="toggle-switch-container">
+                        <span class="control-label" style="font-size: 0.85rem;">交换红/蓝引脚 (B.GR)</span>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="swap-rb">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- 模拟器主要实现 JS -->
+    <script>
+        class Adafruit_GFX_Sim {
+            constructor(canvasId) {
+                this.canvas = document.getElementById(canvasId);
+                this.ctx = this.canvas.getContext('2d');
+                this.width = 64;
+                this.height = 64;
+                this.swapGB = false;
+                this.swapRB = false;
+                // Use ImageData for batch pixel writes — much faster than per-pixel fillRect
+                this.imageData = this.ctx.createImageData(64, 64);
+                this.buf = this.imageData.data;
+            }
+
+            clear(color565 = 0) {
+                this.fillRect(0, 0, 64, 64, color565);
+            }
+
+            _decode565(color565) {
+                let r = ((color565 >> 11) & 0x1F) * 255 / 31;
+                let g = ((color565 >> 5) & 0x3F) * 255 / 63;
+                let b = (color565 & 0x1F) * 255 / 31;
+                r = Math.round(r); g = Math.round(g); b = Math.round(b);
+                if (this.swapGB) { let t = g; g = b; b = t; }
+                if (this.swapRB) { let t = r; r = b; b = t; }
+                return [r, g, b];
+            }
+
+            drawPixel(x, y, color565) {
+                x = Math.round(x); y = Math.round(y);
+                if (x < 0 || x >= 64 || y < 0 || y >= 64) return;
+                const [r, g, b] = this._decode565(color565);
+                const i = (y * 64 + x) * 4;
+                this.buf[i] = r; this.buf[i+1] = g; this.buf[i+2] = b; this.buf[i+3] = 255;
+            }
+
+            fillRect(x, y, w, h, color565) {
+                x = Math.round(x); y = Math.round(y);
+                const [r, g, b] = this._decode565(color565);
+                for (let j = 0; j < h; j++) {
+                    for (let i = 0; i < w; i++) {
+                        const px = x + i, py = y + j;
+                        if (px < 0 || px >= 64 || py < 0 || py >= 64) continue;
+                        const idx = (py * 64 + px) * 4;
+                        this.buf[idx] = r; this.buf[idx+1] = g; this.buf[idx+2] = b; this.buf[idx+3] = 255;
+                    }
+                }
+            }
+
+            // Flush ImageData to canvas — call once per frame after all drawing
+            flush() {
+                this.ctx.putImageData(this.imageData, 0, 0);
+            }
+        }
+
+        // ── Tuning constants (mirrored from firmware) ──────────────────
+        const MAP_ROTATE_SEC = 45;
+        const BULLET_SPEED   = 27;
+        const PLAYER_SPEED   = 7;
+        const ENEMY_SPEED    = 5;
+        const HIT_RADIUS     = 3.2;
+        const GRASS_FACTOR   = 0.65;
+        const ICE_FACTOR     = 1.3;
+        const WRECK_DURATION = 2.5;
+        const FLASH_DURATION = 0.08;
+
+        class TankBattleClockface {
+            constructor(gfx){
+                this.gfx=gfx;this.time=0;this.accumulator=0;this.lastMinute=-1;this.bullets=[];this.blasts=[];this.kills=0;this.wave=1;
+                this.volleyFlash=0;this.enhanced=true;this.clockPalette="warm";this.paused=false;this.tracks=[];
+                this.dirs=[[0,-1],[1,0],[0,1],[-1,0]];
+                this.digits=[[14,17,17,17,17,17,14],[4,12,4,4,4,4,14],[14,17,1,2,4,8,31],[30,1,1,14,1,1,30],[2,6,10,18,31,2,2],[31,16,16,30,1,1,30],[14,16,16,30,17,17,14],[31,1,2,4,8,8,8],[14,17,17,14,17,17,14],[14,17,17,15,1,1,14]];
+                this.maps=[
+                    {name:"白昼 · 沙漠要塞",night:false,ground:0x6247,grain:0x8b6b,grass:0x5c26,water:0x2412,rows:["..G..B..",".B.S.B.G","...G....","G.B.S.B.","...H.G.."]},
+                    {name:"白昼 · 河谷桥头",night:false,ground:0x3247,grain:0x4b49,grass:0x3ce7,water:0x2496,rows:["....R...",".B.GW.S.","....R.G.",".S..W.B.","..GHR..."]},
+                    {name:"白昼 · 城镇废墟",night:false,ground:0x4208,grain:0x630b,grass:0x4487,water:0x2c74,rows:["..B..G..",".S.B.S..","...G...B",".B.S.B..","...H...."]},
+                    {name:"夜战 · 月光雪原",night:true,ground:0x324d,grain:0x5372,grass:0x3bb0,water:0x1ad1,rows:["..I..G..",".S.I.B..","G..I....",".B.S.GB.","...H.I.."]},
+                    {name:"夜战 · 森林伏击",night:true,ground:0x1125,grain:0x21e8,grass:0x2b85,water:0x1210,rows:[".G...G..","G.B.G.S.","...GG...",".S.G.BG.","..GH...."]},
+                    {name:"夜战 · 港口基地",night:true,ground:0x1948,grain:0x29cb,grass:0x338a,water:0x1170,rows:["....R...",".S..W.B.","G...R...","B.S.W.G.","...HR..."]}
+                ];
+                this.mapMode="auto";this.hour=12;this.mapIndex=0;this.mapAge=0;
+                this.layout=this.maps[0].rows;
+                this.resetMap();
+                this.tanks=[
+                    {id:0,team:0,c:2,r:4,d:0,color:0xff06},
+                    {id:1,team:1,c:0,r:0,d:2,color:0xdedb},
+                    {id:2,team:1,c:7,r:0,d:2,color:0xfac8},
+                    {id:3,team:1,c:7,r:4,d:3,color:0xdedb}
+                ].map(t=>({...t,x:t.c*8+4,y:t.r*8+28,target:null,cool:.5+t.id*.4,alive:true,respawn:0,recoil:0,markX:t.c*8+4,markY:t.r*8+28}));
+            }
+            resetMap(){
+                this.map=this.layout.map(row=>[...row]);
+                this.wallHP=this.map.map(row=>row.map(tile=>tile==="B"?2:0));
+                this.debris=[];
+                this.wrecks=[];this.tracks=[];
+            }
+            dim(c){return (c>>1)&0x7bef;}
+            selectMap(index){
+                this.mapIndex=index;this.layout=this.maps[index].rows;this.resetMap();this.mapAge=0;
+                this.bullets=[];this.blasts=[];this.wrecks=[];
+                const starts=[[2,4],[0,0],[7,0],[7,4]];
+                this.tanks.forEach((t,i)=>{[t.c,t.r]=starts[i];t.x=t.c*8+4;t.y=t.r*8+28;t.target=null;t.alive=true;t.cool=.6+i*.3;t.recoil=0;t.markX=t.x;t.markY=t.y;});
+            }
+            setMapMode(mode){this.mapMode=mode;this.selectMap(mode==="auto"?(this.hour>=6&&this.hour<18?0:3):Number(mode));}
+            r(x,y,w,h,c){this.gfx.fillRect(Math.round(x),Math.round(y),w,h,c);}
+            p(x,y,c){this.gfx.drawPixel(Math.round(x),Math.round(y),c);}
+            mix(a,b,t){const ar=(a>>11)&31,ag=(a>>5)&63,ab=a&31,br=(b>>11)&31,bg=(b>>5)&63,bb=b&31;return (Math.round(ar+(br-ar)*t)<<11)|(Math.round(ag+(bg-ag)*t)<<5)|Math.round(ab+(bb-ab)*t);}
+            overlay(x,y,color,alpha){x=Math.round(x);y=Math.round(y);if(x<0||x>=64||y<0||y>=64)return;const i=(y*64+x)*4,c=this.gfx._decode565(color),buf=this.gfx.buf;for(let n=0;n<3;n++)buf[i+n]=Math.round(buf[i+n]*(1-alpha)+c[n]*alpha);}
+            darken(x,y,amount){x=Math.round(x);y=Math.round(y);if(x<0||x>=64||y<24||y>=64)return;const i=(y*64+x)*4,buf=this.gfx.buf;for(let n=0;n<3;n++)buf[i+n]=Math.round(buf[i+n]*(1-amount));}
+            tileAt(c,r){return this.map[r]?.[c]??".";}
+            disk(x,y,r,color){for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++)if(i*i+j*j<=r*r&&y+j>=24)this.p(x+i,y+j,color);}
+            cell(x,y){return {c:Math.floor(x/8),r:Math.floor((y-24)/8)};}
+            open(c,r){return c>=0&&c<8&&r>=0&&r<5&&[".","G","R","I"].includes(this.map[r][c]);}
+            occupied(c,r,id){return this.tanks.some(t=>t.id!==id&&t.alive&&((t.c===c&&t.r===r)||(t.target&&t.target.c===c&&t.target.r===r)));}
+            fire(t){
+                if(!t.alive)return;
+                const [dx,dy]=this.dirs[t.d];
+                this.bullets.push({x:t.x+dx*4,y:t.y+dy*4,dx,dy,team:t.team,owner:t.id,alive:true});
+                this.blasts.push({x:t.x+dx*4,y:t.y+dy*4,age:0,type:"muzzle"});
+                t.cool=.7+Math.random()*.8;t.recoil=.13;
+            }
+            triggerEvent(){this.tanks.forEach(t=>{if(t.alive)this.fire(t);});this.volleyFlash=FLASH_DURATION;}
+            explode(x,y,type="hit"){
+                this.blasts.push({x,y,age:0,type});
+                if(type==="hit"||type==="brick")this.debris.push({x:Math.round(x),y:Math.round(y),age:0,type});
+            }
+            tick(dt){
+                this.time+=dt;
+                this.mapAge+=dt;
+                if(this.volleyFlash>0)this.volleyFlash-=dt;
+                if(this.mapAge>=MAP_ROTATE_SEC){
+                    this.wave++;
+                    const base=this.hour>=6&&this.hour<18?0:3;
+                    this.selectMap(this.mapMode==="auto"?base+(this.mapIndex-base+1)%3:this.mapIndex);
+                }
+                for(const t of this.tanks){
+                    if(!t.alive){
+                        t.respawn-=dt;
+                        if(t.respawn<=0){
+                            const spots=t.team===0?[[2,4],[0,4],[6,4]]:[[0,0],[7,0],[7,4],[0,2]];
+                            const spot=spots.find(([c,r])=>this.open(c,r)&&!this.occupied(c,r,t.id));
+                            if(spot){[t.c,t.r]=spot;t.x=t.c*8+4;t.y=t.r*8+28;t.target=null;t.alive=true;t.cool=1;this.explode(t.x,t.y,"spawn");}
+                        }
+                        continue;
+                    }
+                    t.cool-=dt;
+                    t.recoil=Math.max(0,t.recoil-dt);
+                    if(!t.target){
+                        const enemy=this.tanks.filter(o=>o.alive&&o.team!==t.team).sort((a,b)=>(Math.abs(a.x-t.x)+Math.abs(a.y-t.y))-(Math.abs(b.x-t.x)+Math.abs(b.y-t.y)))[0];
+                        let aim=-1;
+                        if(enemy){if(Math.abs(enemy.x-t.x)<3)aim=enemy.y<t.y?0:2;else if(Math.abs(enemy.y-t.y)<3)aim=enemy.x<t.x?3:1;}
+                        if(aim>=0&&t.cool<=0){t.d=aim;this.fire(t);}
+                        const choices=[0,1,2,3].filter(d=>{const [dx,dy]=this.dirs[d];return this.open(t.c+dx,t.r+dy)&&!this.occupied(t.c+dx,t.r+dy,t.id);});
+                        if(choices.length){
+                            let d=choices.includes(t.d)&&Math.random()<.58?t.d:choices[Math.floor(Math.random()*choices.length)];
+                            t.d=d;const [dx,dy]=this.dirs[d];t.target={c:t.c+dx,r:t.r+dy};
+                        }
+                    }
+                    if(t.target){
+                        const terrain=this.map[t.r][t.c];
+                        const tx=t.target.c*8+4,ty=t.target.r*8+28,dist=Math.abs(tx-t.x)+Math.abs(ty-t.y),step=dt*(t.team===0?PLAYER_SPEED:ENEMY_SPEED)*(terrain==="G"?GRASS_FACTOR:terrain==="I"?ICE_FACTOR:1);
+                        if(dist<=step){t.x=tx;t.y=ty;t.c=t.target.c;t.r=t.target.r;t.target=null;}
+                        else{t.x+=Math.sign(tx-t.x)*step;t.y+=Math.sign(ty-t.y)*step;}
+                        if(Math.hypot(t.x-t.markX,t.y-t.markY)>2.3){this.tracks.push({x:Math.round(t.x),y:Math.round(t.y),d:t.d,age:0});t.markX=t.x;t.markY=t.y;}
+                    }
+                    if(t.cool<=0)this.fire(t);
+                }
+                for(const b of this.bullets){
+                    b.x+=b.dx*BULLET_SPEED*dt;b.y+=b.dy*BULLET_SPEED*dt;
+                    if(b.x<0||b.x>=64||b.y<24||b.y>=64){b.alive=false;continue;}
+                    const {c,r}=this.cell(b.x,b.y),tile=this.map[r][c];
+                    if(["B","S","H"].includes(tile)){
+                        b.alive=false;
+                        if(tile==="B"){
+                            this.wallHP[r][c]--;
+                            if(this.wallHP[r][c]<=0){this.map[r][c]=".";this.explode(c*8+4,r*8+28,"brick");}
+                            else this.explode(b.x,b.y,"spark");
+                        }else this.explode(b.x,b.y,"spark");
+                        continue;
+                    }
+                    const victim=this.tanks.find(t=>t.alive&&t.team!==b.team&&Math.abs(t.x-b.x)<HIT_RADIUS&&Math.abs(t.y-b.y)<HIT_RADIUS);
+                    if(victim){
+                        // Spawn wreck sprite at kill location
+                        this.wrecks.push({x:Math.round(victim.x),y:Math.round(victim.y),d:victim.d,age:0});
+                        victim.alive=false;victim.respawn=2;victim.target=null;b.alive=false;this.kills++;this.explode(victim.x,victim.y);
+                    }
+                }
+                this.bullets=this.bullets.filter(b=>b.alive);
+                this.blasts.forEach(b=>b.age+=dt);this.blasts=this.blasts.filter(b=>b.age<(b.type==="muzzle"?.1:b.type==="hit"?.75:.45));
+                this.debris.forEach(d=>d.age+=dt);this.debris=this.debris.filter(d=>d.age<7);
+                this.wrecks.forEach(w=>w.age+=dt);this.wrecks=this.wrecks.filter(w=>w.age<WRECK_DURATION);
+                this.tracks.forEach(t=>t.age+=dt);this.tracks=this.tracks.filter(t=>t.age<3.2).slice(-64);
+            }
+            drawMapDetailed(){
+                const theme=this.maps[this.mapIndex],soil=[0x7bac,0x3b4a,0x4a8a,0x4b11,0x1946,0x2129][this.mapIndex];
+                this.soil=soil;this.r(0,0,64,64,soil);
+                // Stable low-contrast texture. Nothing flickers behind the clock.
+                for(let y=0;y<64;y++)for(let x=0;x<64;x++)if(((x*23+y*17+(x>>3)*31)&63)<3)this.p(x,y,this.mix(soil,theme.grain,.22));
+                if(this.mapIndex===1||this.mapIndex===5){this.r(32,0,8,24,this.mix(soil,theme.water,.24));for(let y=2;y<24;y+=6)this.r(34,y,3,1,this.mix(soil,theme.water,.4));}
+                for(let row=0;row<5;row++)for(let col=0;col<8;col++){
+                    const tile=this.map[row][col],x=col*8,y=24+row*8;
+                    if(tile==="G"){
+                        const dark=this.mix(theme.grass,0x0841,.52),leaf=this.mix(theme.grass,0x8d52,.2);
+                        for(const [a,b] of [[2,3],[5,2],[3,6],[6,5]]){this.disk(x+a+1,y+b+1,2,dark);this.disk(x+a,y+b,2,theme.grass);this.p(x+a-1,y+b-1,leaf);this.p(x+a,y+b+1,dark);}
+                    }else if(tile==="W"||tile==="R"){
+                        const water=this.mix(theme.water,0x116b,.2);this.r(x,y,8,8,water);
+                        const wet=(c,r)=>["W","R"].includes(this.tileAt(c,r));
+                        const bank=this.mix(soil,water,.4);
+                        if(!wet(col-1,row))this.r(x,y,1,8,bank);if(!wet(col+1,row))this.r(x+7,y,1,8,this.dim(water));
+                        if(!wet(col,row-1))this.r(x,y,8,1,bank);if(!wet(col,row+1))this.r(x,y+7,8,1,this.dim(water));
+                        for(let j=2;j<7;j+=3){const off=(Math.floor(this.time*2)+j+col)%5;this.r(x+1+off,y+j,2,1,this.mix(water,0x8ddc,theme.night?.22:.35));}
+                        if(tile==="R"){
+                            this.r(x,y+2,8,5,0x49e5);this.r(x,y+1,8,5,0x9bcd);
+                            for(let i=1;i<8;i+=2){this.r(x+i,y+2,1,4,0x6ac8);this.p(x+i-1,y+2,0xc4d1);}
+                            this.r(x,y+1,8,1,0xd591);this.r(x,y+5,8,1,0x5ac7);
+                        }
+                    }else if(tile==="I"){
+                        this.r(x,y,8,8,0x4bf3);this.r(x+1,y+1,6,6,0x6cf5);this.r(x+1,y+1,5,1,0xa67b);
+                        for(const [a,b] of [[2,3],[3,4],[4,5],[5,5]])this.p(x+a,y+b,0x4351);this.r(x+4,y+2,2,1,0xbefd);
+                    }else if(tile==="."&&this.mapIndex===2){this.p(x+2,y+2,this.mix(soil,0xad75,.2));this.p(x+3,y+3,this.dim(soil));this.p(x+3,y+4,this.dim(soil));}
+                }
+                // Contact shadows land on terrain, not on the clock or other walls.
+                for(let row=0;row<5;row++)for(let col=0;col<8;col++)if(["B","S","H"].includes(this.map[row][col])){
+                    const x=col*8,y=24+row*8;for(let j=2;j<10;j++)for(let i=2;i<10;i++){const c=this.cell(x+i,y+j);if([".","G","R","I","W"].includes(this.tileAt(c.c,c.r)))this.darken(x+i,y+j,i===9||j===9?.16:.32);}
+                }
+                for(let row=0;row<5;row++)for(let col=0;col<8;col++){
+                    const tile=this.map[row][col],x=col*8,y=24+row*8;
+                    if(tile==="B"){
+                        this.r(x,y,8,8,0x49a4);this.r(x,y,8,6,0x6246);
+                        for(let j=0;j<2;j++)for(let i=-1;i<3;i++){const bx=i*4+(j?2:0);for(let yy=0;yy<2;yy++)for(let xx=0;xx<3;xx++)if(bx+xx>=0&&bx+xx<8)this.p(x+bx+xx,y+j*3+yy,yy===0?0xccce:0x9b49);}
+                        this.r(x,y+6,8,2,0x7266);this.r(x+7,y+1,1,7,0x51c4);
+                        if(this.wallHP[row][col]===1){[[3,0],[3,1],[4,2],[3,3],[2,4],[3,5]].forEach(([a,b])=>this.p(x+a,y+b,0x20c2));this.r(x+5,y+4,2,2,soil);this.p(x+6,y+6,0x8ac9);}
+                    }else if(tile==="S"){
+                        this.r(x,y,8,8,0x3186);this.r(x+1,y+1,6,4,0x8490);this.r(x+1,y+1,6,1,0xc638);this.r(x+1,y+1,1,4,0xad74);this.r(x+1,y+5,6,2,0x4a49);
+                        this.p(x+2,y+2,0xd6ba);this.p(x+5,y+2,0xd6ba);this.r(x+2,y+4,4,1,0x6b6d);
+                    }else if(tile==="H"){
+                        this.r(x,y,8,8,0x39e7);this.r(x+1,y+1,6,1,0xa4d1);this.r(x+1,y+2,6,4,0x18e4);this.r(x+1,y+6,6,1,0x4a68);
+                        [[1,3],[6,3],[2,3],[5,3],[3,4],[4,4],[2,5],[5,5]].forEach(([a,b])=>this.p(x+a,y+b,0xeeb3));this.p(x+3,y+3,0xff9b);
+                    }
+                    if(this.mapIndex===3&&["B","S"].includes(tile)){this.r(x,y,7,1,0xc6ba);this.p(x,y+1,0x9d55);}
+                    if(theme.night&&["S","H"].includes(tile)){this.p(x+6,y+2,0xeead);for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)if(i*i+j*j<=4)this.overlay(x+6+i,y+2+j,0xfd0a,.06);}
+                }
+                if(theme.night)this.drawNightLights();
+            }
+            drawNightLights(){
+                for(const t of this.tanks.filter(t=>t.alive)){
+                    const [dx,dy]=this.dirs[t.d],side=[-dy,dx];
+                    for(let n=3;n<10;n++)for(let w=-Math.floor(n/3);w<=Math.floor(n/3);w++){
+                        const x=Math.round(t.x+dx*n+side[0]*w),y=Math.round(t.y+dy*n+side[1]*w),c=this.cell(x,y);
+                        if(y<24||!this.open(c.c,c.r))continue;this.overlay(x,y,0xfeb4,(10-n)*.012);
+                    }
+                }
+                for(const b of this.blasts)if(b.age<.12)for(let j=-3;j<=3;j++)for(let i=-3;i<=3;i++)if(i*i+j*j<=9&&b.y+j>=24)this.overlay(b.x+i,b.y+j,0xfd89,.12*(1-b.age/.12));
+            }
+            drawTracks(){
+                for(const t of this.tracks){const [dx,dy]=this.dirs[t.d];for(const side of [-1,1]){const x=t.x-dy*side*2,y=t.y+dx*side*2,c=this.cell(x,y);if(y>=24&&this.open(c.c,c.r))this.darken(x,y,.23*(1-t.age/3.2));}}
+            }
+            drawTankDetailed(t){
+                const cx=Math.round(t.x),cy=Math.round(t.y),moving=!!t.target,step=moving?Math.floor(this.time*9)%2:0;
+                const hull=t.id===0?0xe64c:t.id===2?0xe34b:0xc5f6,bright=this.mix(hull,0xffdf,.28),dark=this.mix(hull,0x1083,.43);
+                const local=(x,y)=>{for(let i=0;i<t.d;i++){const a=x;x=-y;y=a;}return [cx+x,cy+y];};
+                const put=(x,y,c)=>{const [px,py]=local(x,y);if(py>=24)this.p(px,py,c);};
+                for(let y=-2;y<=3;y++)for(let x=-3;x<=3;x++){const [px,py]=local(x,y);this.darken(px+1,py+2,.38);}
+                for(let y=-2;y<=3;y++){
+                    put(-3,y,0x18e4);put(3,y,0x18e4);put(-2,y,(y+step)%2?0x526a:0x7baf);put(2,y,(y+step)%2?0x526a:0x7baf);
+                }
+                for(let y=-2;y<=2;y++)for(let x=-1;x<=1;x++)put(x,y,hull);
+                put(-1,-2,bright);put(0,-2,bright);put(1,2,dark);put(0,2,dark);
+                // Turret and gun stay readable even on snow/steel; no oversized halo.
+                put(-1,-1,bright);put(0,-1,bright);put(1,-1,hull);put(-1,0,hull);put(0,0,0x39c7);put(1,0,dark);put(-1,1,hull);put(0,1,dark);put(1,1,dark);
+                const recoil=t.recoil>0?1:0;put(0,-2+recoil,bright);put(0,-3+recoil,bright);put(0,-4+recoil,0xf79c);put(1,-3+recoil,0x2945);
+                put(0,0,t.id===0?0xff38:0xded9);
+            }
+            drawEffectDetailed(b){
+                const x=Math.round(b.x),y=Math.round(b.y),age=b.age;
+                if(b.type==="spawn"){const r=Math.max(1,3-Math.floor(age*6));for(const [dx,dy] of this.dirs)if(y+dy*r>=24)this.p(x+dx*r,y+dy*r,0x9ff5);return;}
+                if(b.type==="spark"){const r=1+Math.floor(age*7);for(const [dx,dy] of [[-r,-r],[r,0],[0,r]])if(y+dy>=24)this.p(x+dx,y+dy,age<.12?0xffbc:0xdccd);return;}
+                if(b.type==="muzzle"){this.disk(x,y,1,0xe48b);if(age<.06)this.p(x,y,0xffdc);return;}
+                if(age<.16){this.disk(x,y,1+Math.floor(age*18),0xf48a);this.disk(x-1,y-1,1,0xff9a);this.p(x,y,0xffdf);}
+                else if(age<.34){const r=2+Math.floor(age*5);this.disk(x,y,r,0x9aa6);this.disk(x-1,y-1,r-1,0xeb28);this.p(x-1,y-1,0xff0e);}
+                else{const rise=Math.floor((age-.3)*8),r=2;for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++)if(i*i+j*j<=r*r&&y+j-rise>=24)this.overlay(x+i+Math.floor(age*2),y+j-rise,0x9cb3,Math.max(.08,.56-age*.55));}
+            }
+            drawTank(t){
+                if(this.enhanced){this.drawTankDetailed(t);return;}
+                const tread=Math.floor(this.time*10)%2;
+                // 7×7 body plus a one-pixel barrel. Rotate the sprite, not the canvas.
+                const sprite=["...C...","T.C.C.T","T.CCC.T","T.CWC.T","T.CCC.T","T.CCC.T",".TTTTT."];
+                const colors={T:0x738e,C:t.color,W:0xffdf};
+                // Draw the full silhouette first so tracks stay distinct from ice and steel.
+                sprite.forEach((row,y)=>[...row].forEach((v,x)=>{
+                    if(v===".")return;
+                    let xx=x-3,yy=y-3;
+                    for(let i=0;i<t.d;i++){const a=xx;xx=-yy;yy=a;}
+                    for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]])if(t.y+yy+dy>=24)this.p(Math.round(t.x)+xx+dx,Math.round(t.y)+yy+dy,0x0841);
+                }));
+                sprite.forEach((row,y)=>[...row].forEach((v,x)=>{
+                    if(v===".")return;
+                    let xx=x-3,yy=y-3;
+                    for(let i=0;i<t.d;i++){const a=xx;xx=-yy;yy=a;}
+                    let color=v==="C"&&x>3?this.dim(t.color):colors[v];
+                    if(v==="T")color=(y+tread)%2?0x2945:0xad75;
+                    this.p(Math.round(t.x)+xx,Math.round(t.y)+yy,color);
+                }));
+                const [dx,dy]=this.dirs[t.d];this.p(t.x+dx*4,t.y+dy*4,t.color);
+            }
+            drawMap(){
+                if(this.enhanced){this.drawMapDetailed();return;}
+                const theme=this.maps[this.mapIndex];
+                this.r(0,0,64,64,theme.ground);
+                // Sparse terrain continues behind the time, without a separator.
+                for(let y=1;y<64;y+=7)for(let x=(y%3);x<64;x+=11)this.p(x,y,this.dim(theme.grain));
+                for(let row=0;row<5;row++)for(let col=0;col<8;col++){
+                    const tile=this.map[row][col],x=col*8,y=24+row*8;
+                    if(tile==="B"){
+                        this.r(x,y,8,8,0x3903);
+                        for(let j=0;j<2;j++)for(let i=-1;i<2;i++){
+                            const bx=x+i*5+(j?2:0);
+                            for(let py=0;py<3;py++)for(let px=0;px<4;px++)if(bx+px>=x&&bx+px<x+8)this.p(bx+px,y+j*4+py,py===0?0xe44b:0xaac7);
+                        }
+                        if(this.wallHP[row][col]===1){
+                            [[3,0],[3,1],[4,2],[4,3],[3,4],[2,5],[3,6],[3,7]].forEach(([a,b])=>this.p(x+a,y+b,0x2082));
+                            this.r(x+5,y+5,3,3,theme.ground);
+                        }
+                    }else if(tile==="S"){
+                        this.r(x,y,8,8,0x39c7);this.r(x+1,y+1,6,6,0x9cf2);this.r(x+1,y+1,6,1,0xe71a);this.r(x+1,y+1,1,6,0xe71a);this.r(x+2,y+6,5,1,0x630c);this.p(x+3,y+3,0xc618);
+                    }else if(tile==="G"){
+                        this.r(x,y,8,8,theme.night?0x11c4:0x2284);
+                        for(let i=0;i<8;i++){this.p(x+i,y+(i*3)%8,theme.grass);this.p(x+i,y+(i*3+2)%8,theme.grass);}
+                    }else if(tile==="W"||tile==="R"){
+                        this.r(x,y,8,8,theme.water);
+                        for(let j=1;j<8;j+=3){let off=(Math.floor(this.time*3)+j)%4;this.r(x+off,y+j,3,1,theme.night?0x2396:0x6e7b);}
+                        if(tile==="R"){
+                            this.r(x,y+1,8,6,0x7b08);this.r(x,y+1,8,1,0xdd4d);this.r(x,y+6,8,1,0xdd4d);
+                            for(let i=1;i<8;i+=2)this.r(x+i,y+2,1,4,0xad0d);
+                        }else{this.p(x,y,theme.grain);this.p(x,y+7,theme.grain);}
+                    }else if(tile==="I"){
+                        this.r(x,y,8,8,0x5496);this.r(x+1,y+1,6,6,0x7db9);this.r(x+2,y+2,4,1,0xbeff);this.r(x+1,y+5,2,1,0xbeff);this.p(x+5,y+4,0xbeff);
+                    }else if(tile==="H"){
+                        this.r(x,y,8,8,0x5226);this.r(x+1,y+1,6,6,0x0841);
+                        [[1,2],[6,2],[2,3],[5,3],[3,3],[4,3],[3,4],[4,4],[2,5],[5,5]].forEach(([a,b])=>this.p(x+a,y+b,0xff2a));
+                    }
+                    // Snow caps and bunker lamps give night maps their own material detail.
+                    if(this.mapIndex===3&&(tile==="B"||tile==="S"))this.r(x,y,8,1,0xcebc);
+                    if(theme.night&&(tile==="S"||tile==="H"))this.p(x+6,y+1,Math.floor(this.time*2)%2?0xfcc4:0xaac4);
+                }
+            }
+            drawTime(h,m,s){
+                const xs=[3,15,37,49],vals=[Math.floor(h/10),h%10,Math.floor(m/10),m%10];
+                if(this.enhanced){
+                    const outline=new Set();vals.forEach((d,n)=>this.digits[d].forEach((row,y)=>{for(let x=0;x<5;x++)if(row&(16>>x))for(let j=-1;j<3;j++)for(let i=-1;i<3;i++)outline.add((3+y*2+j)*64+xs[n]+x*2+i);}));
+                    for(const k of outline)this.overlay(k%64,Math.floor(k/64),0x0841,.85);
+                }else vals.forEach((d,n)=>this.digits[d].forEach((row,y)=>{for(let x=0;x<5;x++)if(row&(16>>x))this.r(xs[n]+x*2-1,3+y*2-1,4,4,0x0000);}));
+                const white=this.enhanced&&this.clockPalette==="ice"?0xe7ff:this.enhanced?0xff9c:0xef7b;
+                const minute=this.enhanced&&this.clockPalette!=="classic"?white:0xff2a;
+                vals.forEach((d,n)=>this.digits[d].forEach((row,y)=>{for(let x=0;x<5;x++)if(row&(16>>x))this.r(xs[n]+x*2,3+y*2,2,2,n<2?white:minute);}));
+                const colon=this.enhanced?(s%2?0xad52:0xff53):(s%2?0x8c04:0xff2a);
+                this.r(30,7,2,2,colon);this.r(30,12,2,2,colon);
+                // Small markers now describe the actual battle state.
+                for(let i=1;i<4;i++){this.p(3+i*3,20,this.tanks[i].alive?0xfac8:0x39c7);this.p(4+i*3,20,this.tanks[i].alive?0xfac8:0x39c7);}
+                for(let i=0;i<6;i++)this.r(44+i*3,20,2,1,i===this.mapIndex?0xff2a:0x39c7);
+            }
+            drawWreck(w){
+                if(this.enhanced){
+                    this.r(w.x-3,w.y-1,7,4,0x1083);this.r(w.x-2,w.y-2,5,4,w.age<1?0x5a89:0x2945);this.p(w.x-1,w.y-2,0x738d);this.p(w.x+1,w.y+1,w.age<1.6?0xcac6:0x3186);
+                    if(w.age<1.4){const rise=Math.floor(w.age*3);this.overlay(w.x,w.y-3-rise,0x8c70,.5);this.overlay(w.x+1,w.y-4-rise,0x6b6c,.4);}return;
+                }
+                const sprite=["..ooo..",".ooooo.",".ooooo.","ooooooo",".ooooo.",".ooooo.","..ooo.."];
+                const dark=w.age<1.2?0x4a09:0x2104;
+                const glow=w.age<0.8?0xfb44:dark;
+                sprite.forEach((row,y)=>[...row].forEach((v,x)=>{
+                    if(v===".")return;
+                    let xx=x-3,yy=y-3;
+                    for(let i=0;i<w.d;i++){const a=xx;xx=-yy;yy=a;}
+                    this.p(w.x+xx,w.y+yy,(x===3&&y===3)?glow:dark);
+                }));
+            }
+            update(h,m,speed,s=0,dt=1/60){
+                this.hour=h;
+                if(this.mapMode==="auto"&&this.maps[this.mapIndex].night!==(h<6||h>=18))this.selectMap(h>=6&&h<18?0:3);
+                if(this.lastMinute>=0&&m!==this.lastMinute)this.triggerEvent();
+                this.lastMinute=m;this.accumulator+=this.paused?0:Math.min(dt,.1)*speed;
+                while(this.accumulator>=.025){this.tick(.025);this.accumulator-=.025;}
+                this.drawMap();
+                if(this.enhanced)this.drawTracks();
+                // Wreck sprites (behind live tanks)
+                this.wrecks.forEach(w=>this.drawWreck(w));
+                this.debris.forEach(d=>{
+                    const c=d.age<3?(d.type==="brick"?0x9348:0x6b09):this.dim(this.maps[this.mapIndex].grain);
+                    [[-2,1],[0,0],[2,1],[1,-1]].forEach(([x,y])=>{if(d.y+y>=24)this.p(d.x+x,d.y+y,c);});
+                });
+                this.tanks.filter(t=>t.alive).forEach(t=>this.drawTank(t));
+                // Bullets with extended trail
+                this.bullets.forEach(b=>{
+                    this.r(b.x-1,b.y-1,3,3,0x0841);
+                    this.p(b.x-b.dx*3,b.y-b.dy*3,this.dim(0xaac4)); // extra trail pixel
+                    this.p(b.x-b.dx*2,b.y-b.dy*2,0xaac4);
+                    this.p(b.x-b.dx,b.y-b.dy,0xfda4);this.p(b.x,b.y,0xffdf);
+                });
+                this.blasts.forEach(b=>{
+                    if(this.enhanced){this.drawEffectDetailed(b);return;}
+                    const x=Math.round(b.x),y=Math.round(b.y);
+                    if(b.type==="spawn"){
+                        const r=3-Math.floor(b.age*5);
+                        for(const [dx,dy] of [[-r,0],[r,0],[0,-r],[0,r]])if(y+dy>=24)this.p(x+dx,y+dy,0x7fff);
+                        return;
+                    }
+                    if(b.type==="spark"){
+                        const r=1+Math.floor(b.age*9);
+                        for(const [dx,dy] of [[-r,-r],[r,-r],[-r,r],[r,r]])if(y+dy>=24)this.p(x+dx,y+dy,b.age<.2?0xffdf:0xfda4);
+                        return;
+                    }
+                    if(b.age>.35){
+                        const r=1+Math.floor((b.age-.35)*6),rise=Math.floor(b.age*4);
+                        for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++)if(i*i+j*j<=r*r&&y+j-rise>=24&&(i+j)%2===0)this.p(x+i,y+j-rise,0x632c);
+                        return;
+                    }
+                    const radius=b.type==="muzzle"?1:2+Math.floor(b.age*9);
+                    for(let j=-radius;j<=radius;j++)for(let i=-radius;i<=radius;i++){
+                        if(Math.abs(i)+Math.abs(j)<=radius&&y+j>=24)this.p(x+i,y+j,Math.abs(i)+Math.abs(j)<radius-1?0xffdf:(b.age<.2?0xff06:0xfb44));
+                    }
+                });
+                this.drawTime(h,m,s);
+                // Volley screen flash — brief white tint on minute change
+                if(!this.enhanced&&this.volleyFlash>0){
+                    const buf=this.gfx.buf,a=Math.floor(this.volleyFlash/FLASH_DURATION*60);
+                    for(let i=0;i<64*64*4;i+=4){
+                        buf[i]=Math.min(255,buf[i]+a);
+                        buf[i+1]=Math.min(255,buf[i+1]+a);
+                        buf[i+2]=Math.min(255,buf[i+2]+a);
+                    }
+                }
+                // Flush to canvas
+                this.gfx.flush();
+            }
+        }
+
+        // ==========================================
+        // 4. 主控逻辑与视图交互
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            const gfx = new Adafruit_GFX_Sim('matrix-canvas');
+            const battle = new TankBattleClockface(gfx);
+            const mapSelect=document.getElementById('map-select');
+            const mapStatus=document.getElementById('map-status');
+            mapSelect.addEventListener('change',()=>battle.setMapMode(mapSelect.value));
+            const visualStyle=document.getElementById('visual-style');
+            const clockPalette=document.getElementById('clock-palette');
+            visualStyle.addEventListener('change',()=>{battle.enhanced=visualStyle.value==="enhanced";clockPalette.disabled=!battle.enhanced;document.getElementById('active-tag').textContent=battle.enhanced?"坦克大战 · 质感优化预览":"坦克大战 · 原版对照";});
+            clockPalette.addEventListener('change',()=>battle.clockPalette=clockPalette.value);
+            const pauseBattle=document.getElementById('pause-battle');
+            pauseBattle.addEventListener('click',()=>{battle.paused=!battle.paused;pauseBattle.textContent=battle.paused?"继续战斗":"暂停战斗";pauseBattle.setAttribute('aria-pressed',String(battle.paused));});
+            const previewScale=document.getElementById('preview-scale');
+            const applyScale=()=>{const wrapper=document.querySelector('.matrix-wrapper');wrapper.style.width=(Number(previewScale.value)+8)+"px";wrapper.style.maxWidth="100%";wrapper.style.height="auto";wrapper.style.aspectRatio="1";if(previewScale.value==="64"){document.getElementById('grid-select').value="none";document.getElementById('grid-overlay').style.display="none";}};
+            previewScale.addEventListener('change',applyScale);applyScale();
+
+            // UI 元素声明
+            const liveTimeToggle = document.getElementById('live-time-toggle');
+            const manualTimeControls = document.getElementById('manual-time-controls');
+            const hourSlider = document.getElementById('hour-slider');
+            const minuteSlider = document.getElementById('minute-slider');
+            const hourVal = document.getElementById('hour-val');
+            const minuteVal = document.getElementById('minute-val');
+            const animSpeed = document.getElementById('anim-speed');
+            const triggerEventBtn = document.getElementById('trigger-event-btn');
+            const brightSlider = document.getElementById('bright-slider');
+            const brightVal = document.getElementById('bright-val');
+            const rotateSelect = document.getElementById('rotate-select');
+            const gridSelect = document.getElementById('grid-select');
+            const gridOverlay = document.getElementById('grid-overlay');
+            const brightnessOverlay = document.getElementById('brightness-overlay');
+            const swapGB = document.getElementById('swap-gb');
+            const swapRB = document.getElementById('swap-rb');
+            const fpsDisplay = document.getElementById('fps-display');
+            const timeDisplay = document.getElementById('time-display');
+
+            // 仿真环境参数
+            let simulatedHour = 12;
+            let simulatedMinute = 0;
+            let simulatedSecond = 0;
+            let lastFrameTime = Date.now();
+            let frameCount = 0;
+            let fps = 60;
+            let previousTimestamp = performance.now();
+
+            // 4.3 硬件模拟器调节
+            brightSlider.addEventListener('input', (e) => {
+                let bright = parseInt(e.target.value);
+                let pct = Math.round(bright / 255 * 100);
+                brightVal.innerText = `${pct}%`;
+                // 计算黑色遮罩层透明度
+                brightnessOverlay.style.opacity = (1 - (bright / 255)).toFixed(2);
+            });
+
+            rotateSelect.addEventListener('change', (e) => {
+                let rotate = e.target.value;
+                const canvas = document.getElementById('matrix-canvas');
+                if (rotate === '0') canvas.style.transform = 'rotate(0deg)';
+                else if (rotate === '1') canvas.style.transform = 'rotate(90deg)';
+                else if (rotate === '2') canvas.style.transform = 'rotate(180deg)';
+                else if (rotate === '3') canvas.style.transform = 'rotate(270deg)';
+            });
+
+            gridSelect.addEventListener('change', (e) => {
+                let gridType = e.target.value;
+                if (gridType === 'none') {
+                    gridOverlay.style.display = 'none';
+                } else {
+                    gridOverlay.style.display = 'block';
+                    if (gridType === 'dense') {
+                        gridOverlay.className = 'pixel-grid-overlay dense';
+                    } else {
+                        gridOverlay.className = 'pixel-grid-overlay';
+                    }
+                }
+            });
+
+            // 4.4 硬件引脚反转控制
+            swapGB.addEventListener('change', (e) => {
+                gfx.swapGB = e.target.checked;
+            });
+            swapRB.addEventListener('change', (e) => {
+                gfx.swapRB = e.target.checked;
+            });
+
+            // 4.5 时间滑动条控制
+            liveTimeToggle.addEventListener('change', (e) => {
+                if (e.target.checked) {
+                    manualTimeControls.style.display = 'none';
+                } else {
+                    manualTimeControls.style.display = 'block';
+                    // 同步当前滑动条值
+                    simulatedHour = parseInt(hourSlider.value);
+                    simulatedMinute = parseInt(minuteSlider.value);
+                    simulatedSecond = 0;
+                }
+            });
+
+            hourSlider.addEventListener('input', (e) => {
+                simulatedHour = parseInt(e.target.value);
+                hourVal.innerText = String(simulatedHour).padStart(2, '0');
+            });
+
+            minuteSlider.addEventListener('input', (e) => {
+                simulatedMinute = parseInt(e.target.value);
+                minuteVal.innerText = String(simulatedMinute).padStart(2, '0');
+            });
+
+            triggerEventBtn.addEventListener('click', () => battle.triggerEvent());
+            document.getElementById('matrix-canvas').addEventListener('click', () => battle.triggerEvent());
+            document.addEventListener('keydown', e => {
+                if(e.code==='Space' && !['INPUT','SELECT','BUTTON','TEXTAREA'].includes(e.target.tagName)){
+                    e.preventDefault(); battle.triggerEvent();
+                }
+            });
+
+            // ==========================================
+            // 5. 渲染循环
+            // ==========================================
+            function renderLoop(timestamp = performance.now()) {
+                const dt = Math.min((timestamp - previousTimestamp) / 1000, 0.1);
+                previousTimestamp = timestamp;
+                // 计算帧率
+                frameCount++;
+                let now = Date.now();
+                if (now - lastFrameTime >= 1000) {
+                    fps = frameCount;
+                    frameCount = 0;
+                    lastFrameTime = now;
+                    fpsDisplay.innerHTML = `帧率: <strong>${fps} FPS</strong>`;
+                }
+
+                // 获取时间参数
+                let h, m, s;
+                if (liveTimeToggle.checked) {
+                    let d = new Date();
+                    h = d.getHours();
+                    m = d.getMinutes();
+                    s = d.getSeconds();
+                } else {
+                    // 模拟慢速递增时间
+                    let speed = parseInt(animSpeed.value);
+                    simulatedSecond += dt * speed;
+                    if (simulatedSecond >= 60) {
+                        simulatedSecond = 0;
+                        simulatedMinute++;
+                        if (simulatedMinute >= 60) {
+                            simulatedMinute = 0;
+                            simulatedHour = (simulatedHour + 1) % 24;
+                        }
+                        // 同步更新滑动条
+                        hourSlider.value = simulatedHour;
+                        minuteSlider.value = simulatedMinute;
+                        hourVal.innerText = String(simulatedHour).padStart(2, '0');
+                        minuteVal.innerText = String(simulatedMinute).padStart(2, '0');
+                    }
+                    h = simulatedHour;
+                    m = simulatedMinute;
+                    s = Math.floor(simulatedSecond);
+                }
+
+                // 更新模拟时间状态栏
+                timeDisplay.innerHTML = `模拟时间: <strong>${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}</strong>`;
+
+                // 清除画板，准备绘制
+                gfx.clear(0x0000);
+
+                let speed = parseInt(animSpeed.value);
+
+                battle.update(h, m, speed, s, dt);
+                const status=battle.maps[battle.mapIndex].name+" · 击毁 "+battle.kills+" · 第 "+battle.wave+" 波";
+                if(mapStatus.textContent!==status)mapStatus.textContent=status;
+
+                requestAnimationFrame(renderLoop);
+            }
+
+            // 初始化亮度显示为 90%
+            let initBright = parseInt(brightSlider.value);
+            brightVal.innerText = `${Math.round(initBright / 255 * 100)}%`;
+            brightnessOverlay.style.opacity = (1 - (initBright / 255)).toFixed(2);
+
+            // 初始化渲染循环
+            renderLoop();
+        });
+    </script>
+</body>
+</html>

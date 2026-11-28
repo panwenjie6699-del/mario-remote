@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>雪夜邮局 · 圣诞像素钟</title>
+<style>
+  :root{color-scheme:dark;--ink:#fdf1df;--soft:#b8cbd1;--gold:#ffda9b;--line:#364d50;--size:384px;--level:1}
+  *{box-sizing:border-box}body{margin:0;color:var(--ink);background:radial-gradient(ellipse at 22% 17%,#223c42,transparent 65%),#121f29;font:15px/1.6 system-ui,-apple-system,"PingFang SC",sans-serif;min-height:100vh}main{max-width:1040px;margin:auto;padding:48px 28px 26px}
+  .kicker,.caps{font:600 11px/1.45 ui-monospace,monospace;letter-spacing:.16em;color:var(--gold)}h1{margin:8px 0 12px;font-size:clamp(36px,6vw,69px);line-height:1.06;letter-spacing:-.055em}h2{margin:0 0 8px;font-size:20px}p{margin:0 0 14px;color:var(--soft)}header{margin-bottom:23px}.body{display:grid;grid-template-columns:minmax(416px,1fr) 330px;gap:22px}.postcard,.side{border:1px solid var(--line);border-radius:8px;background:#162a33;overflow:hidden}.postcard-head,.postcard-foot{padding:11px 15px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.postcard-head{border-bottom:1px solid var(--line)}.postcard-foot{border-top:1px solid var(--line);color:var(--soft);font-size:12px}.stage{display:grid;place-items:center;padding:16px 0;background:#0c1924;min-height:calc(var(--size) + 32px)}.matrix{position:relative;width:var(--size);height:var(--size);outline:1px solid #40565f}.matrix canvas{display:block;width:100%;height:100%;background:#0b1829;image-rendering:pixelated;filter:brightness(var(--level))}.matrix.led::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent 78%,#0007 78%),linear-gradient(transparent 78%,#0007 78%);background-size:calc(100% / 64) calc(100% / 64)}
+  .side{padding:16px}.side p{font-size:13px}.state{padding:9px 10px;border-radius:5px;background:#243c3e;color:var(--gold);font-size:13px;margin-bottom:17px;min-height:38px}.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px 8px;padding-block:12px;border-block:1px solid var(--line)}label{font-size:12px;color:var(--soft);display:flex;flex-direction:column;gap:3px;min-width:0}.row{display:flex;flex-direction:row;align-items:center;gap:7px}.wide{grid-column:1/-1}.controls label.wide.row{justify-content:space-between}button,select,input[type=time]{font:inherit;background:#263b43;color:var(--ink);border:1px solid #4e6468;border-radius:5px;min-height:34px;padding:5px 8px;max-width:100%}select,input[type=time],button{font-size:13px}button{cursor:pointer}button:hover{border-color:var(--gold)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}button[aria-pressed=true]{background:var(--gold);color:#292036}input[type=checkbox],input[type=range]{accent-color:var(--gold)}input[type=range]{width:100px}output{font:13px ui-monospace,monospace;color:var(--gold)}.note{font-size:12px!important;margin:12px 0 0}.sim-time{font:13px ui-monospace,monospace;color:var(--gold)}
+  @media(max-width:820px){.body{grid-template-columns:1fr;max-width:610px}main{padding:28px 16px}.side{width:100%}}@media(max-width:420px){.matrix:not(.small){width:256px;height:256px}.stage{min-height:0}}@media(max-width:310px){.matrix:not(.small){width:192px;height:192px}}
+</style>
+</head>
+<body>
+<main>
+  <header><div class="kicker">WINTER SPECIAL / 64 × 64 / RGB565</div><h1>雪夜邮局</h1><p>窗里是时间，窗外是一个自己运转的圣诞小镇。</p></header>
+  <div class="body">
+    <section class="postcard" aria-label="圣诞表盘预览"><div class="postcard-head"><span class="caps">NORTH POLE POST</span><span class="sim-time" id="clock-status"></span></div>
+    <div class="stage"><div class="matrix" id="matrix"><canvas id="scene" width="64" height="64" role="img" aria-label="雪夜邮局 64×64 动态表盘：发光窗户显示时分，圣诞老人在不断飘雪中自动送礼"></canvas></div></div>
+    <div class="postcard-foot"><span>原生 4,096 像素 · 无平滑缩放</span><span>剧情自动播放 · 无需操作表盘</span></div></section>
+    <section class="side" aria-label="网页预览设置"><h2>等下一份礼物</h2><p>夜色渐深，壁炉烟会慢慢升起。圣诞老人定时往树下送礼，树灯随包裹亮起；到整点，雪橇从屋顶上方飞过。</p><div class="state" id="state" aria-live="polite">邮局已点灯</div>
+    <div class="controls"><label>光照<select id="light"><option value="auto">随时间</option><option value="day">雪日</option><option value="night">雪夜</option></select></label><label>模拟时间<input id="time" type="time" value="22:48"></label><label class="row"><input id="live" type="checkbox">跟随本机时间</label><label class="row"><input id="led" type="checkbox">灯珠网格</label>
+    <label>倍率<select id="scale"><option value="384">6× 放大</option><option value="256">4× 放大</option><option value="64">1× 原生</option></select></label><label>亮度 <span class="row"><input id="brightness" type="range" min="10" max="100" value="30" disabled><output id="percent" for="brightness">30%</output></span></label>
+    <label class="wide row"><span>跟随配色亮度（雪夜 30% / 雪日 35%）</span><input id="auto-brightness" type="checkbox" checked></label>
+    <button id="pause" aria-pressed="false">暂停预览</button><button id="hour">快进至整点</button></div><p class="note">22:00–次日 07:00 为雪夜。亮度为浏览器近似，不代表实屏校准值；按钮不影响设备。</p></section>
+  </div>
+</main>
+<script>
+'use strict';
+(() => {
+  const $=id=>document.getElementById(id), mod=(a,b)=>((a%b)+b)%b, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(x,b)), lerp=(a,b,t)=>a+(b-a)*t;
+  const rand=n=>((Math.imul(n^385,2654435761)>>>0)%2048)/2048, pi=Math.PI;
+  const canvas=$('scene'),ctx=canvas.getContext('2d',{alpha:false}),frame=ctx.createImageData(64,64),buf=new Uint16Array(4096),colors=new Map();
+  function rgb(c){if(typeof c==='number')return c;if(!colors.has(c)){const v=parseInt(c,16);colors.set(c,((v>>19)&31)<<11|((v>>10)&63)<<5|((v>>3)&31));}return colors.get(c);}
+  function blend(a,b,t){a=rgb(a);b=rgb(b);return Math.round(lerp(a>>11,b>>11,t))<<11|Math.round(lerp((a>>5)&63,(b>>5)&63,t))<<5|Math.round(lerp(a&31,b&31,t));}
+  function p(x,y,c){x=Math.round(x);y=Math.round(y);if(x>=0&&x<64&&y>=0&&y<64)buf[y*64+x]=rgb(c);}
+  function r(x,y,w,h,c){x=Math.round(x);y=Math.round(y);const left=Math.max(0,x),right=Math.min(64,x+w);if(left>=right)return;c=rgb(c);for(let j=Math.max(0,y);j<Math.min(64,y+h);j++)buf.fill(c,j*64+left,j*64+right);}
+  function line(x,y,xx,yy,c){x=Math.round(x);y=Math.round(y);xx=Math.round(xx);yy=Math.round(yy);const a=Math.abs(xx-x),b=-Math.abs(yy-y),sx=x<xx?1:-1,sy=y<yy?1:-1;let e=a+b;for(;;){p(x,y,c);if(x===xx&&y===yy)break;const d=e*2;if(d>=b){e+=b;x+=sx;}if(d<=a){e+=a;y+=sy;}}}
+  function poly(pts,c){const start=Math.ceil(Math.min(...pts.map(q=>q[1]))),end=Math.max(...pts.map(q=>q[1]));for(let y=start;y<end;y++){const cuts=[];for(let j=0;j<pts.length;j++){const a=pts[j],b=pts[(j+1)%pts.length];if((a[1]<=y&&b[1]>y)||(b[1]<=y&&a[1]>y))cuts.push(lerp(a[0],b[0],(y-a[1])/(b[1]-a[1])));}cuts.sort((a,b)=>a-b);for(let j=0;j+1<cuts.length;j+=2){const x=Math.ceil(cuts[j]);r(x,y,Math.floor(cuts[j+1])-x+1,1,c);}}}
+  function oval(x,y,rx,ry,c){for(let j=-ry;j<=ry;j++){const w=Math.floor(rx*Math.sqrt(1-j*j/(ry*ry)));r(x-w,y+j,w*2+1,1,c);}}
+  const windowZone=(x,y)=>x>=5&&x<=51&&y>=31&&y<=45;
+  function glow(x,y,radius,c,power,keepWindow=false){for(let j=-radius;j<=radius;j++)for(let i=-radius;i<=radius;i++){const d=(i*i+j*j)/(radius*radius),a=x+i,b=y+j;if(d<1&&a>=0&&a<64&&b>=0&&b<64&&!(keepWindow&&windowZone(a,b))){const k=b*64+a;buf[k]=blend(buf[k],c,power*(1-d)**2);}}}
+  function star(x,y,c,core){p(x-1,y,c);p(x+1,y,c);p(x,y-1,c);p(x,y+1,c);p(x,y,core);}
+  function art(x,y,rows,pal,flip=false){rows.forEach((row,j)=>{for(let i=0;i<row.length;i++)if(pal[row[i]])p(x+(flip?row.length-1-i:i),y+j,pal[row[i]]);});}
+  function flush(){const a=frame.data;for(let i=0,j=0;i<4096;i++,j+=4){const c=buf[i];a[j]=Math.round((c>>11)*255/31);a[j+1]=Math.round(((c>>5)&63)*255/63);a[j+2]=Math.round((c&31)*255/31);a[j+3]=255;}ctx.putImageData(frame,0,0);}
+
+  const digits=[[6,9,9,9,9,9,6],[2,6,2,2,2,2,7],[6,9,1,2,4,8,15],[14,1,1,6,1,1,14],[2,6,10,10,15,2,2],[15,8,8,14,1,1,14],[6,8,8,14,9,9,6],[15,1,2,2,4,4,4],[6,9,9,6,9,9,6],[6,9,9,7,1,1,6]];
+  function timeGlyph(m,x,y,n){const values=[Math.floor(m/600),Math.floor(m/60)%10,Math.floor(m%60/10),m%10],offset=[0,10,24,34];const ink=n?'caa479':'e1bc8a',rim=n?'d4af83':'ecc899',colon=n?'b68d62':'d4ac78';
+    for(let k=0;k<4;k++)for(let j=0;j<7;j++)for(let i=0;i<4;i++){const rows=digits[values[k]],b=8>>i;if(rows[j]&b){const a=x+offset[k]+i*2,w=y+j*2;r(a,w,2,2,ink);if(!(rows[j-1]&b))r(a,w,2,1,rim);}}
+    r(x+19,y+4,2,2,colon);r(x+19,y+9,2,2,colon);}
+  function pine(x,y,w,h,n){const dark=n?'243c51':'446278',hi=n?'617e93':'98b5c3';r(x,y-5,2,5,dark);for(let i=0;i<3;i++){const yy=y-h+i*Math.floor(h*.22),rr=Math.floor(w*(.57+i*.22)),b=yy+Math.floor(h*.52);poly([[x,yy],[x+rr,b],[x-rr,b]],dark);line(x,yy+1,x-rr+1,b-1,hi);}}
+  // Santa and sleigh sprites are drawn with native integer pixels, not downscaled artwork.
+  const santa=['....RRRR....','...RRRRRH...','..RRHHHHLL..','..HHHHHH....','...neneHD...','..HHnnHHD...','..HHHHHHD...','..dHHHHRDd..','.RRRHRRRRd..','.RRRRRRHRd..','.RRBBBBRRd..','..RRRHRRd...','...h.d.h....','...dd.dd....'];
+  const santaPal={R:'cf454f',H:'e6ddd0',L:'ffedcb',n:'e6a18b',e:'64394a',d:'273143',D:'b3aab2',B:'6f3e4c',h:'985160'};
+  const santaNight={...santaPal,R:'f2605a',H:'f2e5d5',n:'f0b097',D:'cbc0c2',B:'86464f'};
+  const deliveryColors=[['e35d62','ffcd8a'],['547eae','d9f2dc'],['9f65a6','ffc89c']];
+  const bulbs=[[54,35],[50,39],[57,40],[47,46],[53,45],[60,46],[50,51],[57,50]];
+  const parcelPoints=[[47,58],[56,58],[52,61]];
+  function gift(x,y,i){const [c,b]=deliveryColors[i];r(x-2,y-4,5,5,'213748');r(x-2,y-4,4,4,c);r(x-1,y-5,3,1,b);r(x,y-4,1,4,b);p(x-2,y-3,b);}
+  function tree(n,t,lit){const a=n?'2c655f':'265654',b=n?'42917a':'337566',snow=n?'a3cbd0':'d2e9e1';r(53,50,3,9,'624958');poly([[55,28],[60,37],[57,37],[63,44],[59,44],[65,53],[47,53],[42,55],[48,45],[45,46],[51,37],[48,38]],'23424b');
+    for(const [yy,xl,xr] of [[30,49,60],[35,46,63],[41,45,64],[46,43,64]]){poly([[55,yy],[xr,yy+7],[xl,yy+7]],a);line(55,yy+1,xl+1,yy+6,b);line(xl+2,yy+6,xl+5,yy+6,snow);p(xr-2,yy+5,'75a19b');}
+    glow(55,28,6,'edbe7a',.31+lit*.06,true);star(55,28,'f2bf77','fff4ae');p(55,26,'f6d887');
+    bulbs.forEach(([x,y],i)=>{const on=lit>i%3,phase=.5+.5*Math.sin(t*2.5+i*1.8),c=on?['ff9693','ffe19e','b9edaa'][i%3]:['b16e79','a38b70','749985'][i%3];if(on)glow(x,y,3,c,.29+phase*.18,true);p(x,y,on?blend(c,'fff4c7',.18+phase*.32):c);});}
+
+  let elapsed=0,sim=0,base=22*3600+48*60,prev=-1,pulseAt=-100,sleighAt=-100,lastTs=null,nextFrame=0;
+  let paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const DELAY=1.9,LOOP=12,PLACE=3.7;
+  function delivery(t){const d=t-DELAY,index=d<0?-1:Math.floor(d/LOOP),phase=d<0?-1:mod(d,LOOP),complete=Math.max(0,index+(phase>=PLACE?1:0));return {index,phase,complete,lit:Math.min(complete,3)};}
+  function landscape(n,t){
+    for(let y=0;y<64;y++)r(0,y,64,1,blend(n?'1f3452':'42688a',n?'5c7290':'b0a9aa',Math.floor(y/3)*3/63));
+    if(n){oval(56,7,5,5,'a0b7c3');oval(58,5,4,4,'253855');p(53,10,'c8ced0');
+      for(let i=0;i<22;i++){const x=(i*19+5)%64,y=(i*11+2)%22;if(x<16||x>=39||y<7)p(x,y,Math.sin(t*.85+i)>.77?'a6c5d2':'5e829d');}}
+    else{oval(55,8,6,6,'ddc6b3');r(44,3,10,1,'abb9c5');r(42,4,8,1,'a5b5c2');}
+    poly([[0,31],[7,20],[14,24],[22,20],[27,29],[39,28],[47,20],[53,26],[62,19],[64,24],[64,59],[0,59]],n?'374d68':'7794ac');
+    for(const [x,y,w,h] of [[2,41,5,21],[10,40,6,20],[49,38,5,18],[59,45,6,23],[62,50,5,18]])pine(x,y,w,h,n);
+    poly([[0,46],[12,44],[20,47],[28,44],[42,46],[57,43],[64,46],[64,64],[0,64]],n?'526d86':'607d91');
+    poly([[0,54],[8,52],[19,54],[33,51],[45,55],[57,52],[64,51],[64,64],[0,64]],n?'657e94':'7894a4');
+    line(0,57,9,56,n?'829da8':'9eb1b7');line(45,62,63,58,n?'7b95a3':'94aeb5');r(2,62,10,1,n?'728c9c':'9aafb7');
+    for(let i=0;i<23;i++){const x=(i*29+7)%64,y=51+(i*11)%13;r(x,y,1+i%3,1,n?'728a9b':'88a1af');}
+  }
+  function cabin(n,t,m,age){
+    r(32,11,6,12,'493a54');r(33,11,4,11,'82545f');r(32,10,7,1,'becccf');r(34,13,3,1,'ad7173');r(33,16,2,1,'5c495f');
+    for(let i=0;i<5;i++){const a=mod(t*.54+i*.19,1);if(a>.06){const x=35+a*11,y=9-a*12;r(x,y,Math.round(2+3*a),1,blend(n?'65839b':'9cafbb',n?'293b59':'688aa4',a));}}
+    poly([[5,26],[50,25],[55,32],[54,49],[51,51],[6,50],[4,46]],'3a2c45');
+    r(7,24,45,25,n?'89574e':'b8795c');r(50,27,3,22,n?'674851':'905c53');
+    for(let y=27;y<=47;y+=4){r(7,y,44,1,n?'684553':'9f6957');r(8,y+1,36,1,n?'9e654f':'cf8d6a');}
+    poly([[2,29],[22,12],[26,11],[53,26],[56,30],[50,32],[27,21],[6,32]],'452e47');
+    poly([[2,27],[22,10],[26,9],[54,25],[57,29],[51,29],[26,16],[6,31]],n?'7996a6':'8fa8b3');
+    poly([[3,27],[22,11],[25,10],[54,26],[47,24],[25,13],[7,28]],n?'94abb2':'a9bcbf');
+    line(8,29,25,15,n?'607d91':'738fa0');line(26,16,49,29,n?'69869a':'7b96a5');
+    for(let i=0;i<4;i++){const x=7+i*9,y=x<25?Math.round(29-(x-7)*.77):Math.round(15+(x-25)*.56);r(x,y,1,2,'91aab5');}
+    oval(25,21,3,3,'396058');oval(25,21,1,1,'513849');p(24,19,'83a483');p(27,21,'749680');r(24,23,3,1,'cb6263');
+    // The garland links the roof, lit window and façade without a full-screen divider.
+    line(13,28,20,26,'447267');line(20,26,27,28,'447267');line(27,28,35,26,'447267');line(35,26,44,28,'447267');
+    for(const [i,x,y] of [[0,15,28],[1,21,26],[2,27,28],[3,34,26],[4,42,28]])p(x,y,Math.cos(t*2+i)>-.25||age<.65?'f6c37f':'98756a');
+    r(5,31,47,16,'533947');r(6,32,45,14,'342a36');r(6,31,45,1,'c48b65');r(6,46,45,1,'c28b69');
+    r(28,32,1,14,'4c3844');r(51,32,1,14,'6e4c53');r(5,32,1,14,'a97263');
+    r(7,47,43,1,'ddb58b');r(6,48,46,1,'8d605d');r(8,49,41,1,'c5d4c7');
+    r(2,39,2,7,'544452');glow(3,42,4,'ffc07d',.30);p(3,42,'ffda9d');
+    line(8,51,21,51,'8a9ea7');r(22,50,14,1,n?'819ba6':'9eb0b4');
+  }
+  function draw(t,m,n,age,fly){const d=delivery(t);landscape(n,t);cabin(n,t,m,age);
+    tree(n,t,d.lit);
+    // Packages sit in front of the lower branches, with unobstructed ribbons.
+    for(let i=0;i<d.lit;i++){const [x,y]=parcelPoints[i];gift(x,y,i);}
+    const a=d.phase,going=a>=0&&a<3.3,back=a>=PLACE&&a<8.1,
+      x=going?lerp(14,45,clamp(a/3.3)):back?lerp(45,14,clamp((a-PLACE)/4.4)):a>=3.3&&a<PLACE?45:14;
+    const pace=going||back,step=pace?Math.floor(a*7)%2:0,sx=Math.round(x),sy=47-step;
+    if(a>=0&&a<8.1)for(let i=1;i<=4;i++){const x=sx+(back?1:-1)*i*3,y=60+i%2;if(x>=14&&x<=45){const k=y*64+x;buf[k]=blend(buf[k],'516881',.35-.055*i);}}
+    oval(sx,61,6,2,n?'5b768f':'a0b5c1');
+    if(n)glow(sx,57,7,'e5b489',.21,true);
+    if(going){oval(sx-5,sy+8,4,4,'855550');p(sx-6,sy+6,'be8069');p(sx-6,sy+7,'bf866d');}
+    const pal=n?santaNight:santaPal;art(sx-5,sy,santa.slice(0,12),pal,back);
+    for(let j=12;j<14;j++)for(let i=0;i<12;i++){const c=pal[santa[j][i]];if(c){const leg=i+(step?(i<6?-1:1):0);p(sx-5+(back?11-leg:leg),sy+j,c);}}
+    if(a>2.8&&a<PLACE){const z=clamp((a-2.8)/(PLACE-2.8));const idx=d.index%3;
+      const [gx,gy]=parcelPoints[idx];gift(lerp(sx+4,gx,z),lerp(sy+11,gy,z)-Math.sin(pi*z)*5,idx);}
+    if(a>=PLACE&&a<PLACE+1.2){const u=(a-PLACE)/1.2;for(let i=0;i<7;i++){const k=i*.92;const px=Math.round(54+Math.cos(k)*(3+u*8)),py=Math.round(44+Math.sin(k)*(3+u*8));if(!windowZone(px,py))p(px,py,u<.6?'ffdfa4':'dd9f8c');}}
+    if(fly>=0&&fly<4.7){const z=fly/4.7,x=Math.round(lerp(66,-23,z)),y=3+Math.round(Math.sin(z*pi)*2);
+      for(const a of [0,7]){p(x+a,y+1,'edc196');p(x+a+1,y,'ddad82');r(x+a,y+2,3,2,'b47a75');r(x+a+2,y+3,4,2,'b47a75');p(x+a+2,y+5,'d1a694');p(x+a+5,y+5,'d1a694');p(x+a,y+3,'f0a390');}
+      line(x+5,y+3,x+17,y+5,'a87980');r(x+14,y+4,8,3,'c76673');r(x+17,y+2,4,2,'da6670');r(x+19,y+2,2,1,'f2d1b8');r(x+15,y+7,8,1,'f2c892');p(x+14,y+6,'f2c892');r(x+24,y+6,4,1,'c1908a');if(Math.floor(t*8)%2===0)star(x+25,y+2,'b68c94','f5d4b1');}
+    for(let i=0;i<41;i++){const fast=i%6===0,y=mod(rand(i+12)*65+t*(2.2+i%5*.6+(fast?3.6:0)),65),x=mod(rand(i+92)*68+y*(.12+i%3*.035)+t*(fast?.8:.36),68)-2;
+      // The clock window stays completely free from snow, even at low brightness.
+      if((y>=30&&y<48&&x>=4&&x<=52)||(Math.abs(x-sx)<6&&y>=sy&&y<sy+14))continue;
+      p(x,y,fast?(n?'9cb5bf':'b4c7c9'):(n?'7493a6':'8ca8b6'));if(fast&&i%3===0&&y<24)p(x+1,y,n?'6c8ca2':'8aa8b7');}
+    timeGlyph(m,7,32,n);
+    return d;
+  }
+  const pad=x=>String(x).padStart(2,'0'),hm=m=>`${pad(Math.floor(m/60))}:${pad(m%60)}`;
+  function now(){if($('live').checked){const d=new Date();return d.getHours()*3600+d.getMinutes()*60+d.getSeconds();}return mod(base+Math.floor(sim),86400);}
+  function text(id,s){const e=$(id);if(e.textContent!==s)e.textContent=s;}
+  function readClock(){const seconds=now(),minutes=Math.floor(seconds/60),hours=Math.floor(minutes/60);
+    if(minutes!==prev){if(prev>=0){pulseAt=elapsed;if(minutes%60===0)sleighAt=elapsed;}prev=minutes;}
+    return {seconds,minutes,night:$('light').value==='night'||($('light').value==='auto'&&(hours<7||hours>=22))};}
+  function render(){const {seconds,minutes,night}=readClock(),fly=elapsed-sleighAt,d=draw(elapsed,minutes,night,elapsed-pulseAt,fly);flush();
+    if($('auto-brightness').checked&&$('brightness').value!==(night?'30':'35')){$('brightness').value=night?'30':'35';style();}
+    text('clock-status',`${hm(minutes)}:${pad(seconds%60)} · ${night?'雪夜':'雪日'}`);
+    const a=d.phase,state=paused?'网页预览已暂停':fly<4.7?'整点：雪橇正在飞过邮局':a>=0&&a<PLACE?'圣诞老人正在派送…':a>=PLACE&&a<4.95?'礼物送到，树灯亮起':d.complete>0?'已自动送出 '+d.complete+' 份礼物':'邮局亮灯，第一份礼物即将出发';text('state',state);}
+  function tick(ts){const dt=lastTs===null?0:clamp((ts-lastTs)/1000,0,.12);lastTs=ts;if(!paused&&!document.hidden){elapsed+=dt;sim+=dt;}if(!document.hidden&&ts>=nextFrame&&(!paused||$('live').checked)){nextFrame=ts+32;render();}requestAnimationFrame(tick);}
+  function style(){document.documentElement.style.setProperty('--size',$('scale').value+'px');document.documentElement.style.setProperty('--level',String($('brightness').value/100));$('matrix').classList.toggle('led',$('led').checked);$('matrix').classList.toggle('small',$('scale').value==='64');text('percent',$('brightness').value+'%');}
+  function pauseState(){text('pause',paused?'继续预览':'暂停预览');$('pause').setAttribute('aria-pressed',String(paused));render();}
+  $('pause').onclick=()=>{paused=!paused;pauseState();};
+  $('scale').onchange=$('brightness').oninput=$('led').onchange=style;$('light').onchange=render;
+  $('auto-brightness').onchange=()=>{$('brightness').disabled=$('auto-brightness').checked;render();};
+  $('time').oninput=()=>{if(!$('time').value)return;const [h,m]=$('time').value.split(':').map(Number);base=h*3600+m*60;sim=0;prev=h*60+m;sleighAt=pulseAt=-100;render();};
+  $('live').onchange=()=>{const d=new Date(),seconds=d.getHours()*3600+d.getMinutes()*60+d.getSeconds();$('time').disabled=$('live').checked;
+    if(!$('live').checked){base=seconds;sim=0;$('time').value=hm(Math.floor(base/60));}prev=Math.floor(seconds/60);sleighAt=pulseAt=-100;render();};
+  $('hour').onclick=()=>{const v=mod((Math.floor(now()/3600)+1)*3600,86400);$('live').checked=false;$('time').disabled=false;$('time').value=hm(Math.floor(v/60));base=v;sim=0;sleighAt=elapsed;pulseAt=elapsed;paused=false;pauseState();};
+  document.addEventListener('visibilitychange',()=>{lastTs=null;});style();pauseState();requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

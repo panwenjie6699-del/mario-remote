@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>像素时钟试机室 · 四款游戏表盘</title>
+<style>
+  :root{color-scheme:dark;--bg:#131614;--ink:#f6f4e9;--soft:#a6ada1;--edge:#353b32;--panel:#1c211d;--signal:#deebad;--tile:256px}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif}main{max-width:1320px;margin:auto;padding:38px 28px 34px}
+  .mono,.index,.tag{font:600 11px/1.5 ui-monospace,monospace;letter-spacing:.13em}header .mono,.tag{color:var(--signal)}header{margin-bottom:23px}h1{font-size:clamp(30px,4.6vw,56px);line-height:1.13;letter-spacing:-.05em;margin:9px 0 10px}header p{margin:0;color:var(--soft)}
+  .controls{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;border-block:1px solid var(--edge);padding:13px 0;margin-bottom:19px}label,.control{display:flex;align-items:center;gap:8px;color:var(--soft);white-space:nowrap}button,select,input[type=time]{font:inherit;color:var(--ink);border:1px solid #454d42;border-radius:5px;background:#252c26;padding:5px 9px;min-height:34px}button{cursor:pointer}button:hover{border-color:#aaba8d}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--signal);outline-offset:3px}button[aria-pressed=true]{background:#dfe9b3;color:#1a2117;border-color:#dfe9b3}input[type=range]{width:75px;accent-color:#d4e4a6}input[type=checkbox]{accent-color:#d4e4a6}output{min-width:37px;text-align:right;font-size:12px}#status{font-variant-numeric:tabular-nums;font-size:12px;color:var(--signal);margin-left:auto}
+  .gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.card{min-width:0;overflow:hidden;border:1px solid var(--edge);border-radius:8px;background:var(--panel)}.card.selected{border-color:var(--signal)}.top{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;color:var(--soft);gap:4px}.stage{min-height:calc(var(--tile) + 24px);display:grid;place-items:center;background:#0c0e0d;padding:12px 0}.matrix{position:relative;width:var(--tile);height:var(--tile);isolation:isolate}.matrix canvas{display:block;width:100%;height:100%;image-rendering:pixelated;background:#000;filter:brightness(var(--level,1))}.matrix.grid::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent 78%,#0007 78%),linear-gradient(transparent 78%,#0007 78%);background-size:calc(100% / 64) calc(100% / 64)}
+  .body{padding:13px 13px 14px}h2{font-size:20px;line-height:1.25;margin:0 0 8px}.body p{margin:0;color:var(--soft);font-size:12px;min-height:3.2em}.actions{display:flex;gap:7px;margin-top:12px}.actions button{flex:1;font-size:12px}.pick{color:var(--signal)}footer{margin-top:16px;color:var(--soft);font-size:12px;display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap}#choice{color:var(--signal)}
+  dialog{background:#1c211d;color:var(--ink);border:1px solid var(--edge);border-radius:8px;padding:13px;max-width:96vw}dialog::backdrop{background:#030504e0}.dialog-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:14px}.dialog-top h2{margin:0}.dialog-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}.zoom{width:448px;height:448px}
+  @media(max-width:1160px){.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}main{max-width:860px}}@media(max-width:600px){main{padding:24px 16px}.gallery{grid-template-columns:1fr}.zoom{width:256px;height:256px}}@media(max-width:310px){main{padding-inline:8px}.stage .matrix:not(.native),.zoom{width:192px;height:192px}}
+</style>
+</head>
+<body>
+<main>
+  <header><div class="mono">64 × 64 / RGB565 / GAME CLOCKS</div><h1>像素时钟试机室</h1><p>四款游戏表盘，同一组时间与亮度。看看哪一个值得装进你的点阵屏。</p></header>
+  <section class="controls" aria-label="同步预览设置">
+    <label>光照 <select id="light"><option value="auto" selected>随时间</option><option value="day">白天</option><option value="night">夜晚</option></select></label>
+    <label>时间 <input type="time" id="time" value="20:48" aria-label="模拟时间"></label><label><input type="checkbox" id="live"> 跟随本机</label>
+    <label>亮度 <input type="range" id="level" min="10" max="100" value="100"><output id="level-out" for="level">100%</output></label>
+    <label>倍率 <select id="scale"><option value="256">4×</option><option value="192">3×</option><option value="64">1× 原生</option></select></label>
+    <label><input id="grid" type="checkbox"> 灯珠网格</label>
+    <button id="pause" aria-pressed="false">暂停</button><button id="minute">下一分钟</button><button id="hour">整点演示</button><span id="status"></span>
+  </section>
+  <section class="gallery" id="gallery" aria-label="四款候选表盘"></section>
+  <footer><span>全部原生 4,096 像素 · 整数放大 · 亮度仅为浏览器近似</span><span id="choice" aria-live="polite">尚未选定 · 选择只记在当前浏览器</span></footer>
+</main>
+<dialog id="detail" aria-labelledby="detail-title"><div class="dialog-top"><h2 id="detail-title"></h2><button id="close" autofocus>关闭</button></div><div class="matrix zoom"><canvas id="zoom" width="64" height="64" role="img" aria-label="表盘放大预览"></canvas></div><div class="dialog-actions"><button id="zoom-mode" aria-pressed="false">切换昼夜</button><button id="zoom-minute">下一分钟</button><button id="zoom-hour">整点演示</button><button class="pick" id="zoom-pick" aria-pressed="false">记为候选</button></div></dialog>
+<script>
+'use strict';
+(() => {
+  const $=id=>document.getElementById(id), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), mix=(a,b,t)=>a+(b-a)*t;
+  const mod=(a,b)=>((a%b)+b)%b, rnd=n=>((Math.imul(n^71,2654435761)>>>0)%1024)/1024;
+  const catalog=[['mine','地下矿车','SWITCHYARD','调度牌挂在洞里，矿车灯照亮轨道与晶簇。整分扳动道岔。'],['tower','机械钟塔','CLOCKWORK TOWER','时间嵌在钟塔立面。机器人和升降台整分上行，整点鸣钟开门。'],['dive','深海打捞','SALVAGE DIVE','数字是潜艇的耐压仪表。整分落下抓钩，整点潜艇上浮。'],['blocks','像素方块','BLOCK ARCADE','数字和落块使用同一种积木。下方自动落块消行，换分只点亮变化的字。']];
+  $('gallery').innerHTML=catalog.map(([id,name,tag,copy],i)=>`<article class="card" data-id="${id}"><div class="top"><span class="index">${String(i+1).padStart(2,'0')} / 04</span><span class="tag">${tag}</span></div><div class="stage"><div class="matrix"><canvas id="${id}" width="64" height="64" role="img" aria-label="${name} 64×64 动态预览"></canvas></div></div><div class="body"><h2>${name}</h2><p>${copy}</p><div class="actions"><button data-open="${id}">放大</button><button class="pick" data-pick="${id}" aria-pressed="false">记为候选</button></div></div></article>`).join('');
+
+  // All drawing is integer-addressed. Colors are quantized on write to an RGB565 framebuffer.
+  const colorCache=new Map();
+  function color(c){if(typeof c==='number')return c;let p=colorCache.get(c);if(p!==undefined)return p;const rgb=parseInt(c,16);p=(((rgb>>19)&31)<<11)|(((rgb>>10)&63)<<5)|((rgb>>3)&31);colorCache.set(c,p);return p}
+  function blend(a,b,f){a=color(a);b=color(b);return (Math.round(mix(a>>11,b>>11,f))<<11)|(Math.round(mix((a>>5)&63,(b>>5)&63,f))<<5)|Math.round(mix(a&31,b&31,f));}
+  const lut=Array.from({length:65536},(_,c)=>[Math.round((c>>11)*255/31),Math.round(((c>>5)&63)*255/63),Math.round((c&31)*255/31)]);
+  class Screen{
+    constructor(id){this.ctx=$(id).getContext('2d',{alpha:false});this.data=this.ctx.createImageData(64,64);this.buf=new Uint16Array(4096)}
+    p(x,y,c){x=Math.round(x);y=Math.round(y);if(x>=0&&x<64&&y>=0&&y<64)this.buf[y*64+x]=color(c)}
+    rect(x,y,w,h,c){x=Math.round(x);y=Math.round(y);c=color(c);const l=Math.max(0,x),r=Math.min(64,x+w);if(l>=r)return;for(let j=Math.max(0,y);j<Math.min(64,y+h);j++)this.buf.fill(c,j*64+l,j*64+r)}
+    light(x,y,c,f){x=Math.round(x);y=Math.round(y);if(x>=0&&x<64&&y>=0&&y<64){const i=y*64+x;this.buf[i]=blend(this.buf[i],c,f)}}
+    line(x,y,x2,y2,c){x=Math.round(x);y=Math.round(y);x2=Math.round(x2);y2=Math.round(y2);const dx=Math.abs(x2-x),dy=-Math.abs(y2-y),sx=x<x2?1:-1,sy=y<y2?1:-1;let er=dx+dy;for(;;){this.p(x,y,c);if(x===x2&&y===y2)break;const z=er*2;if(z>=dy){er+=dy;x+=sx}if(z<=dx){er+=dx;y+=sy}}}
+    poly(points,c){const lo=Math.ceil(Math.min(...points.map(p=>p[1]))),hi=Math.max(...points.map(p=>p[1]));for(let y=lo;y<hi;y++){const cuts=[];for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length];if((a[1]<=y&&b[1]>y)||(b[1]<=y&&a[1]>y))cuts.push(a[0]+(y-a[1])*(b[0]-a[0])/(b[1]-a[1]));}cuts.sort((a,b)=>a-b);for(let i=0;i+1<cuts.length;i+=2){const l=Math.ceil(cuts[i]);this.rect(l,y,Math.floor(cuts[i+1])-l+1,1,c)}}}
+    oval(x,y,rx,ry,c){for(let j=-ry;j<=ry;j++){const q=Math.floor(rx*Math.sqrt(Math.max(0,1-j*j/(ry*ry))));this.rect(Math.round(x)-q,y+j,q*2+1,1,c)}}
+    art(x,y,rows,pal){for(let j=0;j<rows.length;j++)for(let i=0;i<rows[j].length;i++){const c=pal[rows[j][i]];if(c!==undefined)this.p(x+i,y+j,c)}}
+    clear(c){this.buf.fill(color(c))}
+    flush(){const out=this.data.data;for(let i=0,j=0;i<4096;i++,j+=4){const a=lut[this.buf[i]];out[j]=a[0];out[j+1]=a[1];out[j+2]=a[2];out[j+3]=255;}this.ctx.putImageData(this.data,0,0)}
+  }
+  const font=[[6,9,9,9,9,9,6],[2,6,2,2,2,2,7],[6,9,1,2,4,8,15],[14,1,1,6,1,1,14],[2,6,10,10,15,2,2],[15,8,8,14,1,1,14],[6,8,8,14,9,9,6],[15,1,2,2,4,4,4],[6,9,9,6,9,9,6],[6,9,9,7,1,1,6]];
+  const tiny=[[7,5,5,5,7],[2,6,2,2,7],[7,1,7,4,7],[7,1,7,1,7],[5,5,7,1,1],[7,4,7,1,7],[7,4,7,5,7],[7,1,2,2,2],[7,5,7,5,7],[7,5,7,1,7]];
+  const digits=m=>[Math.floor(m/600),Math.floor(m/60)%10,Math.floor(m%60/10),m%10];
+  function clock(s,min,x,y,pal){const d=digits(min),ox=[0,10,24,34];for(let k=0;k<4;k++)for(let j=0;j<7;j++)for(let i=0;i<4;i++){const rows=font[d[k]],bit=8>>i;if(rows[j]&bit){s.rect(x+ox[k]+i*2,y+j*2,2,2,pal[0]);if(!(rows[j-1]&bit))s.rect(x+ox[k]+i*2,y+j*2,2,1,pal[1]);}}s.rect(x+19,y+4,2,2,pal[1]);s.rect(x+19,y+9,2,2,pal[0]);}
+  function lamp(s,x,y,c,core,r=3){for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){const d=i*i+j*j;if(d<r*r)s.light(x+i,y+j,c,.29*(1-d/(r*r)));}s.p(x,y,core);}
+  const tone=(a,b,n)=>n?b:a;
+
+  // 01 / Mine: two actual track routes share a foreground approach.
+  const rails=[[[-9,65],[14,55],[31,47],[45,41],[55,37],[65,36]],[[-9,65],[14,55],[31,47],[43,47],[55,51],[65,56]]];
+  const cartPhase=t=>mod(t*.106+.43,1);
+  function along(path,t){const f=clamp(t,0,.99999)*(path.length-1),i=Math.floor(f),a=path[i],b=path[i+1];return [mix(a[0],b[0],f-i),mix(a[1],b[1],f-i)];}
+  function crystal(s,x,y,z,lit){const edge=lit?'377475':'23464e',face=lit?'5dbaaa':'3a6b72',hi=lit?'b2e1b8':'63948e';s.poly([[x-2,y],[x-2,y-z+2],[x,y-z],[x+2,y-z+2],[x+3,y]],edge);s.line(x,y-z+1,x,y-1,face);s.p(x-1,y-z+2,hi);s.p(x+1,y-1,face);}
+  function mine(s,q){const {t,night:n,min,age}=q;
+    s.clear(tone('2a2026','181626',n));
+    s.poly([[0,5],[11,7],[16,4],[28,8],[42,5],[52,6],[64,1],[64,42],[0,48]],tone('412b2f','2b2036',n));
+    s.poly([[0,0],[64,0],[64,8],[55,9],[50,12],[38,9],[32,12],[24,8],[15,12],[10,8],[0,12]],tone('624236','403044',n));
+    s.poly([[0,9],[9,12],[8,24],[6,35],[11,46],[0,51]],tone('594032','382c40',n));s.poly([[54,11],[64,6],[64,56],[55,49],[58,35],[55,23]],tone('533c32','362a3a',n));
+    for(let i=0;i<48;i++){const x=3+(i*19)%59,y=(i*13)%63;if(y<10||y>33||x<8||x>55)s.rect(x,y,i%3===0?3:1,1,tone('775044','523d50',n));}
+    s.poly([[0,47],[15,44],[24,42],[35,44],[49,36],[64,34],[64,64],[0,64]],tone('5e4238','403346',n));
+    s.poly([[0,58],[12,53],[21,53],[37,56],[46,52],[64,56],[64,64],[0,64]],tone('382b2e','292437',n));
+    for(let i=0;i<30;i++){const x=(i*29+3)%64,y=46+(i*13)%18;s.rect(x,y,1+i%3,1,tone('795745','594356',n));}
+    const branch=min%2,departure=cartPhase(t-age),phase=cartPhase(t),a=rails[age<9.44&&departure>=.4&&phase>=departure?q.prev%2:branch];
+    for(let j=0;j<2;j++){const p=rails[j],active=j===branch;for(let i=1;i<p.length;i++)for(const o of [-2,1])s.line(p[i-1][0],p[i-1][1]+o+1,p[i][0],p[i][1]+o+1,'262231');for(let u=.08;u<1;u+=.065){const [x,y]=along(p,u);s.line(x-1,y-2,x+1,y+3,tone('946c4e','6d5060',n));}for(let i=1;i<p.length;i++)for(const o of [-2,1])s.line(p[i-1][0],p[i-1][1]+o,p[i][0],p[i][1]+o,active?tone('bc9d78','a38b91',n):tone('877460','6e677d',n));}
+    s.rect(8,11,3,32,'30252b');s.rect(9,10,2,30,'925b39');s.rect(51,9,3,32,'322631');s.rect(51,9,1,31,'ab724d');s.rect(7,9,48,3,'9a6747');s.rect(8,12,46,1,'49312b');s.line(7,13,12,18,'785036');s.line(52,12,48,16,'785036');
+    for(const x of [15,46]){s.rect(x,11,1,5,'ce9d63');s.p(x,13,'372a2d');}
+    s.poly([[9,16],[54,16],[56,19],[54,33],[10,33],[7,30],[7,19]],'211c24');s.rect(8,17,48,14,'764a37');s.rect(9,16,46,1,'d19258');s.rect(10,18,44,13,'31292e');s.rect(11,31,43,1,'a56843');s.p(8,20,'e0a66b');s.p(55,20,'e0a66b');
+    clock(s,min,11,17,['dba56d','ffdeb0']);
+    for(const [x,y,z] of [[4,53,8],[8,53,5],[7,61,5],[53,35,6],[57,34,9],[61,34,6],[49,62,5],[54,62,8],[57,61,6]])crystal(s,x,y,z,Math.cos(t*.9+x)>.0);
+    const [cx,cy]=along(a,phase),cartX=Math.round(cx-6),cartY=Math.round(cy-8);
+    for(let j=-4;j<=4;j++)for(let i=1;i<16;i++)if(Math.abs(j)<2+i*.23)s.light(cx+i,cy-5+j,'edb76a',.32*(1-i/16));
+    s.art(cartX,cartY,['...oOo......','..oOoOo.....','..OoOOOoo...','KHHHHHHHHHHK','KcCcCcCcCcLK','.KccccccccK.','..KKKKKKKK..','...TT...TT..','...tT...tT..'],{o:'427f7b',O:'9dd9b6',K:'30212a',H:'f6b461',c:'a65531',C:'c87845',T:'40313d',t:'9e8990',L:'fff2bc'});
+    s.rect(39,51,1,3,'7f6570');lamp(s,39,50,branch?'d2634d':'7cbf86',branch?'ffad75':'bbf5a4',age<1?5:2);
+    if(age<2){const x=34+Math.floor(age*7);s.p(x,45,'ffd980');s.p(x+2,44,'c0804b');}
+    for(let i=0;i<8;i++){const y=4+(i*17)%57,x=mod(i*23+t*(1+i%3)*.7,64);if(Math.sin(t*.9+i)>.7)s.p(x,y,tone('a9815e','766075',n));}
+  }
+
+  // 02 / Clock tower: the display occupies the masonry bay, the lift uses a separate shaft.
+  function tower(s,q){const {t,night:n,min,age,hour,lift}=q;
+    const sky=tone('46566b','1c253e',n);s.clear(sky);
+    for(let y=0;y<64;y++)s.rect(0,y,64,1,blend(sky,tone('998180','38334e',n),y/82));
+    if(n){s.oval(52,8,5,5,'a7b7a9');s.oval(54,6,4,4,sky);for(let i=0;i<19;i++)if(Math.sin(t*.7+i)>-.25)s.p((i*23+2)%63,(i*11+1)%45,'a3a5a9');}
+    else{for(const [x,y] of [[3,9],[49,13],[49,2]]){s.rect(x,y,9,1,'b2a69b');s.rect(x+3,y-1,4,1,'cac2a9');}}
+    for(let x=0;x<64;x+=5){const h=5+Math.floor(rnd(x+101)*13);s.rect(x,60-h,4,h,tone('555263','303446',n));s.p(x+1,62-h,tone('827372','55526a',n));}
+    s.rect(6,35,52,26,tone('414356','303147',n));s.rect(11,15,42,46,tone('686776','41465d',n));s.rect(13,14,36,47,tone('867783','51536a',n));s.rect(48,15,5,46,tone('515061','363b52',n));
+    for(let y=17;y<61;y+=4){s.rect(12,y,39,1,tone('615766','373b51',n));for(let x=15+y%3;x<49;x+=7)s.rect(x,y,1,3,tone('6d606d','44475f',n));}
+    s.poly([[9,15],[18,9],[24,9],[24,5],[31,1],[39,6],[39,9],[46,9],[55,15]],'363343');s.poly([[12,14],[21,9],[26,9],[26,6],[31,2],[37,7],[37,10],[44,10],[52,14]],tone('875653','684557',n));s.line(24,8,31,2,'c88c72');s.rect(10,14,44,2,tone('c3927b','926275',n));
+    s.rect(27,8,10,6,'242637');s.rect(28,8,8,1,'97685a');
+    const swing=hour&&age<3?Math.round(Math.sin(age*12)*2):0;s.art(29+swing,9,['.BB.','BGGB','BBBB','.g..'],{B:'d99552',G:'ffd693',g:'ad7449'});
+    if(hour&&age<2.4)for(const d of [-1,1]){s.line(31+d*8,7,31+d*10,6,'ffe4a0');s.p(31+d*10,9,'f4bb6e');}
+    s.rect(8,20,48,18,'2b2c43');s.rect(9,19,46,1,tone('c4a091','8d7c96',n));s.rect(9,37,46,1,tone('a08485','78728c',n));s.rect(8,21,1,15,'b49288');s.rect(55,21,1,15,'474458');
+    clock(s,min,11,21,['b7bda9','e1e9c9']);
+    s.rect(10,40,6,18,'303046');s.rect(10,39,1,20,'897b83');s.rect(15,39,1,20,'897b83');for(let y=40;y<59;y+=3)s.rect(11,y,4,1,'b09589');
+    s.rect(43,40,11,18,'24293d');s.rect(43,40,2,18,'5d586d');s.rect(52,40,2,18,'6f6979');s.rect(49,40,1,19,'827385');
+    s.rect(19,41,20,17,'453f55');s.rect(20,41,18,1,'a18a89');
+    for(const [x,y,r,dir] of [[25,49,4,1],[33,46,3,-1],[34,53,2,1]]){s.oval(x,y,r,r,'6e626f');for(let k=0;k<8;k++){const f=k*Math.PI/4+t*dir*.5;s.p(x+Math.cos(f)*(r+1),y+Math.sin(f)*(r+1),'a78475');}s.p(x-1,y-1,'c29780');s.p(x,y,'33324b');}
+    const floor=55-5*lift;const rise=age<1.65?(1-clamp(age/1.65,0,1))*(lift===0?-10:5):0;const ly=Math.round(floor+rise);
+    s.rect(44,ly,8,2,'b97f69');s.rect(43,ly+2,10,1,'4a3949');
+    s.art(45,ly-7,['..a..','.CCC.','.CEc.','bCCcb','.bbb.','.b.b.'],{a:'ebc76e',C:'dc965d',E:'bdf2ce',c:'784e5c',b:'434052'});
+    for(const y of [42,47,52,57])lamp(s,41,y,'c68952',y>=ly?'e9b36d':'7d626d',2);
+    s.rect(3,59,58,2,'8a7680');s.rect(0,61,64,3,tone('555063','34354b',n));s.rect(6,61,52,1,'646076');for(let x=5;x<61;x+=7)s.p(x,63,'95818a');
+    if(hour&&age<3){s.rect(27,55,10,4,'262536');s.rect(28,55,8,3,'e9ba75');s.rect(31,55,2,5,'fff0ab');}
+  }
+
+  // 03 / Dive: a readable, broad cockpit surrounded by hull ribs and the sea itself.
+  function dive(s,q){const {t,night:n,min,age,hour}=q;const top=tone('245a68','193249',n),deep=tone('193a4e','121d36',n);
+    for(let y=0;y<64;y++)s.rect(0,y,64,1,blend(top,deep,y/63));
+    for(let i=0;i<9;i++){const x=mod(i*19+Math.floor(t),64);s.rect(x,(i*7)%8,3+i%4,1,tone('51979a','376171',n));}
+    if(!n)for(let i=0;i<4;i++)s.poly([[13*i+3,0],[13*i+8,0],[i*15+10,25],[i*15+7,25]],'2d6770');
+    s.poly([[0,48],[10,41],[16,44],[26,47],[31,44],[38,46],[50,40],[64,44],[64,64],[0,64]],tone('24515c','22364b',n));
+    s.poly([[0,55],[8,51],[18,53],[28,52],[37,55],[49,51],[57,52],[64,48],[64,64],[0,64]],tone('32605f','2b4050',n));
+    s.poly([[0,61],[16,57],[25,61],[41,58],[51,60],[64,57],[64,64],[0,64]],tone('516d68','405256',n));
+    for(let i=0;i<30;i++){const x=(i*33+7)%64,y=54+(i*7)%10;s.rect(x,y,i%4?1:3,1,tone('719083','536766',n));}
+    for(const [x,y,h] of [[3,60,14],[7,62,11],[11,62,9],[51,62,13],[56,61,12],[61,61,19]]){const sw=Math.round(Math.sin(t*.9+x)*1.6);s.line(x,y,x+sw,y-h,tone('42877b','37666e',n));s.line(x,y-3,x+3+sw,y-h+4,tone('7b9c84','568784',n));s.p(x+sw-1,y-h+2,'5b9b87');}
+    for(let i=0;i<5;i++){const x=mod(77-t*(2+i*.25)+i*16,72)-3,y=9+(i*7)%13;const c=tone('83a7a3','63828d',n);s.rect(x,y,3,1,c);s.p(x+3,y-1,c);s.p(x+3,y+1,c);}
+    const up=hour&&age<4?Math.round(7*Math.sin(age/4*Math.PI)):0,y=25+Math.round(Math.sin(t*1.3))-up;
+    for(let j=0;j<11;j++)for(let i=0;i<14;i++)if(Math.abs(j-5)<2+i*.23)s.light(49+i,y+7+j,'a3bd8d',.27*(1-i/15));
+    s.rect(26,y-5,11,6,'305467');s.rect(27,y-6,10,1,'c78546');s.rect(28,y-5,7,3,'81b3a3');s.rect(30,y-11,2,6,'9aa897');s.rect(30,y-11,6,2,'bec3a4');
+    s.poly([[5,y+4],[10,y],[49,y],[56,y+3],[59,y+8],[59,y+15],[54,y+19],[12,y+20],[6,y+17],[3,y+12]],'223347');
+    s.poly([[6,y+4],[11,y],[49,y],[55,y+3],[57,y+7],[57,y+15],[53,y+18],[12,y+19],[6,y+15],[4,y+11]],'c48b46');
+    s.line(11,y,48,y,'f2c87d');s.line(12,y+18,52,y+17,'94654b');s.rect(8,y+5,47,11,'465659');s.rect(10,y+3,44,14,'182d3d');s.rect(11,y+2,42,1,'aaad80');s.rect(11,y+17,42,1,'e9b76f');
+    s.rect(3,y+7,3,8,'546d6b');s.rect(2,y+9+Math.round(Math.sin(t*17)),2,5,'a6a98b');lamp(s,57,y+9,'dfd58a','fff0a6',4);
+    clock(s,min,11,y+3,['99cfc3','def4d3']);
+    for(let i=0;i<8;i++){const x=mod(i*13+1,23)+1,yb=mod(32-i*9-t*(5+i*.35),47);if(i%3===0){s.p(x,yb,'a0c4b7');s.p(x+1,yb+1,'638e91');}else s.p(x,yb,'6b9fa5');}
+    s.rect(29,y+19,7,1,'a2714d');const reach=age<3&& !hour?Math.round(2+8*Math.sin(Math.PI*age/3)):2;
+    const claw=y+20+reach;s.rect(32,y+19,1,reach+1,'9ba797');s.line(31,claw,29,claw+2,'c0b48a');s.line(33,claw,35,claw+2,'c0b48a');
+    if(age>1.35&&age<3.8&&!hour){s.oval(32,claw+2,2,1,'edaf60');s.p(32,claw+1,'fff3bb');}else{s.rect(29,58,7,3,'8b6249');s.rect(30,57,5,1,'bc9563');s.p(32,59,'ffe09a');}
+  }
+
+  // 04 / Blocks: genuine falling pieces, automatic placement and row clearing.
+  const forms=[[[0,0],[1,0],[2,0],[3,0]],[[0,0],[1,0],[0,1],[1,1]],[[0,0],[1,0],[2,0],[1,1]],[[0,0],[0,1],[1,1],[2,1]],[[2,0],[0,1],[1,1],[2,1]],[[1,0],[2,0],[0,1],[1,1]],[[0,0],[1,0],[1,1],[2,1]]];
+  const bricks=[['527990','9ac5c7','355466'],['97633f','e6af69','664338'],['805878','c897ac','543f65'],['446956','8caa76','324f4d'],['825150','db8c79','553b4e'],['525b93','9ea8d4','373e6a'],['8c7445','c7bf78','575443']];
+  const well=Array.from({length:12},()=>Array(10).fill(-1));let piece=null,sequence=0,clearing=[],clearUntil=0;
+  const width=a=>1+Math.max(...a.map(p=>p[0]));
+  function nextPiece(t){const id=[2,0,1,3,5,4,6,0,2,1,4,3,6,5][sequence++%14];let best=null,shape=forms[id];
+    const fits=(a,x,y)=>a.every(([i,j])=>y+j<12&&(y+j<0||well[y+j][x+i]<0));
+    for(let r=0;r<4;r++){const w=width(shape);for(let x=0;x+w<=10;x++){let y=-4;while(fits(shape,x,y+1))y++;if(y<0)continue;const trial=well.map(row=>row.slice());for(const [i,j] of shape)trial[y+j][x+i]=id;let full=0,holes=0,last=0,rough=0,total=0;for(const row of trial)if(row.every(v=>v>=0))full++;
+      const rest=trial.filter(row=>row.some(v=>v<0));for(let i=0;i<10;i++){let first=rest.findIndex(row=>row[i]>=0);const h=first<0?0:rest.length-first;total+=h;if(i)rough+=Math.abs(last-h);last=h;if(first>=0)for(let j=first;j<rest.length;j++)if(rest[j][i]<0)holes++;}
+      const value=full*13-holes*7-rough*.6-total*.38+y*.18-Math.abs(x+w*.5-5)*.09;if(!best||value>best.value)best={shape,id,x,y,value,born:t};}
+      const rotated=shape.map(([i,j])=>[-j,i]),lo=Math.min(...rotated.map(p=>p[0]));shape=rotated.map(([i,j])=>[i-lo,j]);}
+    if(!best){well.forEach(row=>row.fill(-1));return nextPiece(t);}return best;}
+  function tickBlocks(t){if(clearing.length){if(t<clearUntil)return;for(const j of clearing.slice().reverse())well.splice(j,1);while(well.length<12)well.unshift(Array(10).fill(-1));clearing=[];}
+    if(!piece){piece=nextPiece(t);return;}if(t-piece.born<1.24)return;for(const [i,j] of piece.shape)well[piece.y+j][piece.x+i]=piece.id;piece=null;clearing=well.flatMap((r,i)=>r.every(v=>v>=0)?[i]:[]);if(clearing.length)clearUntil=t+.25;}
+  function brick(s,x,y,p){s.rect(x,y,3,3,p[0]);s.rect(x,y,3,1,p[1]);s.rect(x+2,y+1,1,2,p[2]);s.p(x,y+2,p[2]);}
+  function blocks(s,q){const {t,night:n,min,prev,age}=q;
+    s.clear(tone('303541','222638',n));s.poly([[0,44],[63,11],[64,19],[0,55]],tone('3b3f4f','2c3045',n));s.poly([[0,59],[63,27],[64,32],[0,64]],tone('3c4351','2d3246',n));
+    for(let i=0;i<31;i++){const x=(i*19+4)%64,y=(i*17+7)%64;s.p(x,y,tone('565967','404254',n));}
+    s.rect(14,22,36,40,'181f30');s.rect(15,23,34,38,'41475a');s.rect(17,24,30,36,'20263a');s.rect(16,24,1,36,'6d707f');s.rect(47,24,1,36,'292d43');s.rect(16,61,32,1,'818094');
+    for(let y=0;y<12;y++)for(let x=0;x<10;x++){const a=17+x*3,b=24+y*3;if(well[y][x]>=0)brick(s,a,b,clearing.includes(y)?['dcb975','ffeeab','ad8053']:bricks[well[y][x]]);else if((x+y)%2===0)s.p(a,b,'33394e');}
+    if(piece){const row=Math.floor(mix(-3,piece.y,clamp((t-piece.born)/1.1,0,1)));for(const [i,j] of piece.shape){if(row+j>=0)brick(s,17+(piece.x+i)*3,24+(row+j)*3,bricks[piece.id]);if(row<piece.y-1)s.p(18+(piece.x+i)*3,25+(piece.y+j)*3,'697081');}}
+    const d=digits(min),old=digits(prev);for(let k=0;k<4;k++){const ox=[8,19,36,47][k];for(let y=0;y<5;y++)for(let x=0;x<3;x++)if(tiny[d[k]][y]&(4>>x)){const moved=old[k]!==d[k]&&age<.72&&Math.floor(age*14)>=x+y;brick(s,ox+x*3,4+y*3,moved?['d3965d','ffe7a8','8f654b']:['c9ae7c','fbe3b3','806958']);}}
+    brick(s,30,7,['897552','e2bb7b','634f45']);brick(s,30,13,['897552','e2bb7b','634f45']);
+    for(const [i,y] of [[0,26],[1,31],[2,36],[3,41],[4,46],[5,51],[6,56]]){brick(s,7,y,bricks[i]);if(piece?.id===i)s.rect(11,y,1,3,'e7d49d');}
+    const next=forms[[2,0,1,3,5,4,6,0,2,1,4,3,6,5][sequence%14]];s.rect(51,28,11,12,'202438');for(const [i,j] of next)s.rect(52+i*2,32+j*2,2,2,'bda87d');
+    for(let i=0;i<4;i++)s.rect(53,51+i*2,6-i,1,clearing.length?'ffd382':'6d606c');
+  }
+
+  const renderers=[mine,tower,dive,blocks], screens=catalog.map(([id])=>new Screen(id));
+  let elapsed=0,base=20*3600+48*60,clk=0,prevMin=1248,lastMin=1248,eventAt=-100,hourEvent=false,lift=0;
+  let paused=matchMedia('(prefers-reduced-motion: reduce)').matches,focused=null,selected=null,lastText='',lastTs=null,nextFrame=0;
+  const fmt=v=>String(v).padStart(2,'0'), textTime=m=>fmt(Math.floor(m/60))+':'+fmt(m%60);
+  function current(){if($('live').checked){const d=new Date();return d.getHours()*3600+d.getMinutes()*60+d.getSeconds();}return mod(base+Math.floor(clk),86400);}
+  function fire(min,prior){prevMin=prior;lastMin=min;eventAt=elapsed;hourEvent=min%60===0;lift=(lift+1)%3;}
+  function render(){const sec=current(),min=Math.floor(sec/60),h=Math.floor(min/60);if(min!==lastMin)fire(min,lastMin);const night=$('light').value==='night'||($('light').value==='auto'&&(h<6||h>=18));
+    const frame={t:elapsed,night,min,prev:prevMin,age:elapsed-eventAt,hour:hourEvent,lift};for(let i=0;i<4;i++){renderers[i](screens[i],frame);screens[i].flush();}
+    if(focused&&$('detail').open){const dest=$('zoom').getContext('2d',{alpha:false});dest.imageSmoothingEnabled=false;dest.drawImage($(focused),0,0);}
+    const status=`${textTime(min)}:${fmt(sec%60)} · ${night?'夜晚':'白天'}${paused?' · 已暂停':frame.age<3?(hourEvent?' · 整点事件':' · 换分事件'):''}`;if(lastText!==status){$('status').textContent=status;lastText=status;}
+    return night;
+  }
+  function frame(ts){const dt=lastTs===null?0:clamp((ts-lastTs)/1000,0,.12);lastTs=ts;if(!paused&&!document.hidden){elapsed+=dt;clk+=dt;tickBlocks(elapsed);}if(!document.hidden&&ts>=nextFrame&&(!paused||$('live').checked)){nextFrame=ts+32;render();}requestAnimationFrame(frame);}
+  function advance(hour){const m=Math.floor(current()/60),next=mod(hour?(Math.floor(m/60)+1)*60:m+1,1440);$('live').checked=false;$('time').disabled=false;$('time').value=textTime(next);base=next*60;clk=0;fire(next,m);if(paused){paused=false;pauseState();}render();}
+  function pauseState(){$('pause').textContent=paused?'继续':'暂停';$('pause').setAttribute('aria-pressed',String(paused));render();}
+  function screenState(){document.documentElement.style.setProperty('--tile',$('scale').value+'px');document.documentElement.style.setProperty('--level',Number($('level').value)/100);$('level-out').textContent=$('level').value+'%';document.querySelectorAll('.matrix').forEach(b=>{b.classList.toggle('grid',$('grid').checked);b.classList.toggle('native',$('scale').value==='64')});}
+  function select(id){const entry=catalog.find(row=>row[0]===id);if(!entry)return;selected=id;try{localStorage.setItem('pixel-clock-lab-choice',id)}catch{}$('choice').textContent='已记为候选：'+entry[1]+'（不写入设备）';document.querySelectorAll('[data-id]').forEach(card=>card.classList.toggle('selected',card.dataset.id===id));document.querySelectorAll('[data-pick]').forEach(b=>{const on=b.dataset.pick===id;b.setAttribute('aria-pressed',String(on));b.textContent=on?'已记下':'记为候选'});$('zoom-pick').setAttribute('aria-pressed',String(focused===selected));}
+  $('gallery').addEventListener('click',e=>{const id=e.target.dataset.open,pick=e.target.dataset.pick;if(pick)select(pick);if(id){focused=id;$('detail-title').textContent=catalog.find(row=>row[0]===id)[1];$('zoom-pick').setAttribute('aria-pressed',String(id===selected));$('detail').showModal();render();}});
+  $('close').onclick=()=>$('detail').close();$('zoom-pick').onclick=()=>select(focused);$('zoom-mode').onclick=()=>{$('light').value=render()?'day':'night';render();};
+  $('pause').onclick=()=>{paused=!paused;pauseState();};$('minute').onclick=$('zoom-minute').onclick=()=>advance(false);$('hour').onclick=$('zoom-hour').onclick=()=>advance(true);
+  $('light').onchange=render;$('scale').onchange=$('grid').onchange=$('level').oninput=screenState;
+  $('time').oninput=()=>{if(!$('time').value)return;const [h,m]=$('time').value.split(':').map(Number);base=h*3600+m*60;clk=0;lastMin=prevMin=h*60+m;eventAt=-100;render();};
+  $('live').onchange=()=>{$('time').disabled=$('live').checked;if(!$('live').checked){const d=new Date();base=d.getHours()*3600+d.getMinutes()*60+d.getSeconds();clk=0;$('time').value=textTime(Math.floor(base/60));}lastMin=prevMin=Math.floor(current()/60);eventAt=-100;render();};
+  document.addEventListener('visibilitychange',()=>{lastTs=null;});
+  try{select(localStorage.getItem('pixel-clock-lab-choice'))}catch{}
+  // A small opening stack makes the actual falling motion and depth visible immediately.
+  [[0,3],[1,3],[4,0],[5,0],[8,4],[9,4]].forEach(([i,c])=>well[11][i]=c);well[10][8]=4;well[10][9]=4;
+  tickBlocks(0);screenState();pauseState();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
